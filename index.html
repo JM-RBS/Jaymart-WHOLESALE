@@ -60,7 +60,6 @@
     <div class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-3 py-2.5 sm:py-3">
 
-        <!-- ฝั่งซ้ายบนคอม / เรียงบรรทัด 1-3 บนมือถือ -->
         <div class="flex flex-col gap-1.5 min-w-0">
           <div class="flex items-center justify-center lg:justify-start gap-2.5">
             <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#C8102E] shadow-xs shrink-0 select-none">
@@ -92,7 +91,6 @@
           </div>
         </div>
 
-        <!-- ฝั่งขวา (Admin เห็นเฉพาะ LINE ที่ผูกในแท็บ Staff) -->
         <div class="flex flex-col lg:flex-row lg:items-center gap-1.5 sm:gap-2 shrink-0">
           <div id="headerStaffControlsRow" class="flex items-center justify-end gap-1.5 sm:gap-2">
             <span id="dealerActiveBadge" class="hidden inline-flex items-center justify-center h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 truncate"></span>
@@ -353,7 +351,7 @@
 
   </main>
 
-  <!-- Unified PDF Download Modal (Mode 1: ใบราคาขายส่ง / Mode 2: ใบสต็อกพร้อมส่ง) -->
+  <!-- Unified PDF Download Modal -->
   <div id="pdfModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90dvh] flex flex-col">
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
@@ -365,7 +363,6 @@
       </div>
 
       <div class="p-5 overflow-y-auto space-y-4">
-        <!-- โหมดเลือกประเภท PDF (3 โหมด) -->
         <div class="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200">
           <button type="button" id="pdfModePriceBtn" onclick="switchPdfMode('price')" class="py-2.5 px-2 rounded-xl text-xs font-bold transition cursor-pointer bg-white text-slate-900 shadow-xs">
             ใบราคาขายส่ง
@@ -390,7 +387,6 @@
           <div id="pdfBrandChecklist" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
         </div>
 
-        <!-- ตัวเลือกเฉพาะโหมดใบราคา -->
         <div id="pdfPriceOptions" class="p-3 rounded-xl bg-amber-50 border border-amber-200">
           <label class="flex items-start gap-2.5 cursor-pointer">
             <input type="checkbox" id="pdfHideInactive" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-rose-600">
@@ -401,7 +397,6 @@
           </label>
         </div>
 
-        <!-- ตัวเลือกเฉพาะโหมดใบสต็อก -->
         <div id="pdfStockOptions" class="hidden space-y-2.5">
           <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
             <label class="flex items-start gap-2.5 cursor-pointer">
@@ -423,7 +418,7 @@
     </div>
   </div>
 
-  <!-- Admin Workspace Modal (เปิดได้เฉพาะบัญชี LINE ในแท็บ Staff) -->
+  <!-- Admin Workspace Modal -->
   <div id="adminModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white w-full sm:max-w-4xl rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden h-[92dvh] sm:h-[85dvh] flex flex-col">
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0 gap-2">
@@ -442,7 +437,10 @@
         </button>
         <button id="tabExcelBtn" onclick="switchAdminTab('excel')" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap">2. อัปโหลดใบราคา (Excel)</button>
         <button id="tabStockBtn" onclick="switchAdminTab('stock')" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap">3. อัปโหลดสต็อก (PDF)</button>
-        <button id="tabImagesBtn" onclick="switchAdminTab('images')" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap">4. จัดการรูปภาพ</button>
+        <button id="tabImagesBtn" onclick="switchAdminTab('images')" class="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap">
+          <span>4. จัดการรูปภาพ</span>
+          <span id="adminMissingImgBadge" class="hidden px-2 py-0.5 rounded-full bg-amber-500 text-white text-[11px] font-bold">0</span>
+        </button>
       </div>
 
       <!-- TAB 1: DEALER APPROVALS -->
@@ -594,6 +592,15 @@
 
       <!-- TAB 4: IMAGES MANAGER -->
       <div id="adminImagesTab" class="hidden flex-1 overflow-y-auto p-5 space-y-4">
+        <!-- แบนเนอร์แจ้งเตือนแบรนด์ใหม่ / รุ่นที่ยังไม่อัปโหลดรูปภาพแยกตามแบรนด์ -->
+        <div id="missingImagesByBrandBanner" class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-300 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span id="missingImagesBannerTitle" class="text-xs sm:text-sm font-bold text-amber-900">⚠️ รุ่นที่ยังไม่อัปโหลดรูปภาพ (แยกตามแบรนด์)</span>
+            <span class="text-[11px] text-amber-700 font-medium">กดเลือกแบรนด์เพื่อกรองทันที</span>
+          </div>
+          <div id="missingImagesBrandPills" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
         <div id="imageUploadProgressBanner" class="hidden sticky top-0 z-20 p-3 rounded-xl bg-blue-600 text-white shadow-lg text-xs sm:text-sm font-semibold flex items-center gap-2.5">
           <svg class="w-4 h-4 animate-spin text-white shrink-0" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -653,8 +660,7 @@
     </div>
   </div>
 
-
-  <!-- Edit Model Price & Details Modal (Admin Staff Only) -->
+  <!-- Edit Model Price & Details Modal -->
   <div id="editModelModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
@@ -693,8 +699,7 @@
     </div>
   </div>
 
-
-  <!-- Partial Reject Modal (Admin เลือกช่องที่ผิด) -->
+  <!-- Partial Reject Modal -->
   <div id="rejectReasonModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
@@ -762,6 +767,7 @@
       stockUploadedDate: '',
       stockPrintedDate: '',
       stockGroups: [],
+      missingImagesSummary: { totalMissing: 0, brands: [] },
       activeBrand: 'ALL',
       sessionToken: '',
       lineUser: null,
@@ -817,7 +823,6 @@
         localStorage.removeItem(STORAGE_LINE_KEY);
         localStorage.removeItem(STORAGE_SESSION_KEY);
         localStorage.removeItem(STORAGE_FAST_CACHE_KEY);
-        // ลบคีย์ระบบเก่าด้วยเพื่อความสะอาด
         localStorage.removeItem('jm_wholesale_line_user_v1');
         localStorage.removeItem('jm_wholesale_admin_session_v1');
         localStorage.removeItem('jm_wholesale_fast_cache_v1');
@@ -1035,7 +1040,6 @@
         return;
       }
 
-      // ถ้ามีข้อมูลระบบเก่าค้างอยู่ ให้แจ้งให้กดยืนยัน LINE ใหม่ 1 ครั้ง
       var hadOldSession = false;
       try {
         hadOldSession = Boolean(localStorage.getItem('jm_wholesale_line_user_v1') || localStorage.getItem('jm_wholesale_admin_session_v1'));
@@ -1099,6 +1103,7 @@
       STATE.stockUploadedDate = res.stockUploadedDate || '';
       STATE.stockPrintedDate = res.stockPrintedDate || '';
       STATE.stockGroups = res.stockGroups || [];
+      STATE.missingImagesSummary = res.missingImagesSummary || computeClientMissingImagesSummary_();
 
       var isStale = Boolean(res.isStale7Days);
       if (!isStale && res.lastUploadIso) {
@@ -1121,14 +1126,77 @@
 
       renderBrandTabs();
       renderProducts();
+      renderMissingImagesBanner_();
 
-      if (STATE.isAdmin && (STATE.requestedTab === 'excel' || STATE.requestedTab === 'stock' || STATE.requestedTab === 'dealers' || STATE.requestedRejectUid)) {
+      if (STATE.isAdmin && (STATE.requestedTab === 'excel' || STATE.requestedTab === 'stock' || STATE.requestedTab === 'dealers' || STATE.requestedTab === 'images' || STATE.requestedRejectUid)) {
         var targetTab = STATE.requestedTab || 'dealers';
         STATE.requestedTab = '';
         try { sessionStorage.removeItem('jm_requested_tab'); } catch (e) {}
         openAdminWorkspace(targetTab);
       }
       return true;
+    }
+
+    function computeClientMissingImagesSummary_() {
+      var seen = {};
+      var byBrand = {};
+      getCombinedCatalogItems_().forEach(function(it) {
+        var b = normalizeBrandDisplay_(it.brand);
+        var m = String(it.modelDesc || '').trim();
+        if (!b || !m) return;
+        var key = b + '||' + m.toLowerCase();
+        if (seen[key]) return;
+        seen[key] = true;
+        if (!it.imageUrl) {
+          if (!byBrand[b]) byBrand[b] = { brand: b, count: 0, models: [] };
+          byBrand[b].count++;
+          byBrand[b].models.push(m);
+        }
+      });
+      var list = Object.keys(byBrand).map(function(k) { return byBrand[k]; });
+      list.sort(function(a, b) { return b.count - a.count; });
+      var total = list.reduce(function(acc, x) { return acc + x.count; }, 0);
+      return { totalMissing: total, brands: list };
+    }
+
+    function renderMissingImagesBanner_() {
+      var summary = STATE.missingImagesSummary && STATE.missingImagesSummary.brands
+        ? STATE.missingImagesSummary
+        : computeClientMissingImagesSummary_();
+      var badge = document.getElementById('adminMissingImgBadge');
+      var banner = document.getElementById('missingImagesByBrandBanner');
+      var titleEl = document.getElementById('missingImagesBannerTitle');
+      var pillsEl = document.getElementById('missingImagesBrandPills');
+
+      if (badge) {
+        badge.textContent = summary.totalMissing;
+        badge.classList.toggle('hidden', !(summary.totalMissing > 0));
+      }
+      if (!banner || !pillsEl) return;
+
+      if (!summary.totalMissing) {
+        banner.classList.add('hidden');
+        return;
+      }
+
+      if (titleEl) {
+        titleEl.textContent = '⚠️ พบ ' + summary.totalMissing + ' รุ่น จาก ' + summary.brands.length + ' แบรนด์ ที่ยังไม่อัปโหลดรูปภาพ';
+      }
+      pillsEl.innerHTML = summary.brands.map(function(b) {
+        return '<button type="button" onclick="filterMissingImagesByBrand(\'' + escapeHtml(b.brand) + '\')" class="btn-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white hover:bg-amber-100 border border-amber-300 text-xs font-bold text-amber-950 cursor-pointer">' +
+          '<span>' + escapeHtml(b.brand) + '</span>' +
+          '<span class="px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-num">' + b.count + '</span>' +
+        '</button>';
+      }).join('');
+      banner.classList.remove('hidden');
+    }
+
+    function filterMissingImagesByBrand(brand) {
+      var sel = document.getElementById('adminBrandFilter');
+      var chk = document.getElementById('adminOnlyMissingImg');
+      if (sel) sel.value = brand;
+      if (chk) chk.checked = true;
+      renderAdminImageList();
     }
 
     function saveFastCache_(lineUserId, res) {
@@ -1479,7 +1547,6 @@
         bannerNote.classList.toggle('hidden', !rejectNote);
       }
 
-      // ล็อกสถานะผู้ลงทะเบียนเมื่อถูกตีกลับเฉพาะช่อง
       document.querySelectorAll('input[name="regRoleType"]').forEach(function(r) {
         r.disabled = isPartial;
         var card = r.nextElementSibling;
@@ -2378,7 +2445,6 @@
           doc.setFontSize(9.5);
           doc.text('ข้อมูลสต็อก ณ ' + stockDateStr + '   |   รวม ' + items.length + ' รุ่น / ' + brandTotal + ' เครื่อง', 14, 32);
 
-          // แยกสีคนละแถว แต่เลขลำดับและชื่อรุ่นขึ้นเฉพาะแถวแรกของรุ่นนั้น (ไม่ซ้ำซ้อน)
           var rows = [];
           var rowGroupParity = [];
           items.forEach(function(it, mIdx) {
@@ -2572,10 +2638,12 @@
       if (!STATE.products.length) {
         loadCatalogData(true).then(function() {
           populateBrandFilters();
+          renderMissingImagesBanner_();
           renderAdminImageList();
         });
       } else {
         populateBrandFilters();
+        renderMissingImagesBanner_();
         renderAdminImageList();
       }
     }
@@ -2602,6 +2670,7 @@
 
       if (tab === 'images') {
         populateBrandFilters();
+        renderMissingImagesBanner_();
         renderAdminImageList();
       }
     }
@@ -2971,7 +3040,14 @@
           return;
         }
         setExcelStep(3);
-        showToast('อัปเดต ' + res.count + ' รายการเรียบร้อย!' + (res.notifiedCount ? (' แจ้งเตือนดีลเลอร์ ' + res.notifiedCount + ' คนแล้ว') : ''));
+        var extraMsg = '';
+        if (res.newBrands && res.newBrands.length) {
+          extraMsg += ' | แบรนด์ใหม่: ' + res.newBrands.join(', ');
+        }
+        if (res.missingImagesSummary && res.missingImagesSummary.totalMissing > 0) {
+          extraMsg += ' | ยังไม่มีรูป ' + res.missingImagesSummary.totalMissing + ' รุ่น';
+        }
+        showToast('อัปเดต ' + res.count + ' รายการเรียบร้อย!' + (res.notifiedCount ? (' แจ้งเตือนดีลเลอร์ ' + res.notifiedCount + ' คนแล้ว') : '') + extraMsg);
         loadCatalogData(true);
       }).catch(function(err) {
         btn.disabled = false;
@@ -3041,7 +3117,6 @@
         colorPart = desc.substring(capEnd).trim();
       }
 
-      // เก็บ (LTE) / (5G) ในชื่อรุ่นถ้ามี แต่ตัดรหัสวงเล็บเครื่องออกจากส่วนสี เช่น (CPH2789), (CPH2789, (SM-S938...), (OPD2503), (07PAD010), (AWN)
       colorPart = colorPart
         .replace(/^\s*(?:LTE|5G|WIFI)\b/i, function(m) {
           modelName = (modelName + ' ' + m.trim()).trim();
@@ -3121,7 +3196,6 @@
         try {
           pdf = await pdfjsLib.getDocument({ data: arrayBuf.slice(0) }).promise;
         } catch (workerErr) {
-          // Fallback สำหรับ Android WebView ที่บล็อก Web Worker ของ PDF.js
           pdf = await pdfjsLib.getDocument({ data: arrayBuf.slice(0), disableWorker: true }).promise;
         }
         var printedDate = '';
@@ -3132,7 +3206,6 @@
           var textContent = await page.getTextContent();
           var items = textContent.items || [];
 
-          // จัดกลุ่มตามบรรทัด (พิกัด Y ต่างกันไม่เกิน 3.5 pt)
           var lines = [];
           for (var i = 0; i < items.length; i++) {
             var it = items[i];
@@ -3155,7 +3228,6 @@
             matchedLine.tokens.push({ x: x, str: str });
           }
 
-          // เรียงจากบนลงล่าง (Y มาก -> น้อย ในพิกัด PDF)
           lines.sort(function(a, b) { return b.y - a.y; });
 
           var headerFound = false;
@@ -3200,7 +3272,6 @@
                 qty: Number(qtyStr)
               });
             } else if (headerFound && !itemCode && !uom && !qtyStr && descPart && rawRows.length > 0) {
-              // บรรทัดที่ตัดคำลงมาต่อจากแถวก่อนหน้า เช่น "Cover"
               rawRows[rawRows.length - 1].rawDescription = (rawRows[rawRows.length - 1].rawDescription + ' ' + descPart).trim();
             }
           }
@@ -3296,7 +3367,14 @@
           return;
         }
         setStockStep(3);
-        showToast('บันทึกสต็อก ' + res.count + ' รายการ (' + res.totalUnits + ' เครื่อง) เรียบร้อยแล้ว!');
+        var extraMsg = '';
+        if (res.newBrands && res.newBrands.length) {
+          extraMsg += ' | แบรนด์ใหม่: ' + res.newBrands.join(', ');
+        }
+        if (res.missingImagesSummary && res.missingImagesSummary.totalMissing > 0) {
+          extraMsg += ' | ยังไม่มีรูป ' + res.missingImagesSummary.totalMissing + ' รุ่น';
+        }
+        showToast('บันทึกสต็อก ' + res.count + ' รายการ (' + res.totalUnits + ' เครื่อง) เรียบร้อยแล้ว!' + extraMsg);
         loadCatalogData(true);
       }).catch(function(err) {
         btn.disabled = false;
@@ -3305,7 +3383,7 @@
       });
     }
 
-    // --- TAB 4: IMAGES MANAGER (รวมทั้งรุ่นในใบราคาและรุ่นเฉพาะสต็อก เช่น APPLE) ---
+    // --- TAB 4: IMAGES MANAGER ---
     function populateBrandFilters() {
       var filterEl = document.getElementById('adminBrandFilter');
       var dataListEl = document.getElementById('brandDataList');
