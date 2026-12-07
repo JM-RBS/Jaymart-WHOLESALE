@@ -51,6 +51,32 @@
         animation: marqueeSlide 7s ease-in-out infinite;
       }
     }
+
+    /* ---- Cross-OS fixes (ไม่เปลี่ยนดีไซน์) ---- */
+    /* ตัด double-tap zoom / หน่วง 300ms และกัน click ซ้อน touch บน iOS/Android/LINE WebView */
+    button, a, label, input, select, textarea, [data-action] { touch-action: manipulation; }
+    [data-action] { cursor: pointer; }
+
+    /* iOS Safari / LINE iOS: input font < 16px ทำให้ซูมอัตโนมัติ → บังคับ 16px เฉพาะอุปกรณ์ iOS */
+    @supports (-webkit-touch-callout: none) {
+      input[type="text"], input[type="email"], input[type="tel"], input[type="url"],
+      input[type="number"], input[type="search"], input:not([type]), select, textarea {
+        font-size: 16px !important;
+      }
+    }
+
+    /* iOS < 15.4 ไม่รองรับ dvh → ใช้ความสูงจริงจาก JS (--app-vh) แทน 100vh ที่ล้นจอ */
+    @supports not (height: 100dvh) {
+      html, body { min-height: calc(var(--app-vh, 1vh) * 100); }
+      .min-h-\[100dvh\] { min-height: calc(var(--app-vh, 1vh) * 100) !important; }
+      .max-h-\[90dvh\] { max-height: calc(var(--app-vh, 1vh) * 90) !important; }
+      .h-\[92dvh\] { height: calc(var(--app-vh, 1vh) * 92) !important; }
+    }
+    @supports not (height: 100dvh) {
+      @media (min-width: 640px) {
+        .sm\:h-\[85dvh\] { height: calc(var(--app-vh, 1vh) * 85) !important; }
+      }
+    }
   </style>
 </head>
 <body class="min-h-[100dvh] flex flex-col bg-[#F8FAFC] text-slate-900">
@@ -119,7 +145,7 @@
         <div class="flex flex-col sm:flex-row gap-2">
           <div class="relative flex-1 min-w-0">
             <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-            <input id="searchInput" type="text" oninput="handleSearch()" placeholder="ค้นหารุ่น, ความจุ, สี หรือสเปก เช่น A57, 8/256, Black..." class="w-full h-10 pl-10 pr-9 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:bg-white focus:border-slate-400">
+            <input id="searchInput" type="text" oninput="handleSearch()" autocomplete="off"placeholder="ค้นหารุ่น, ความจุ, สี หรือสเปก เช่น A57, 8/256, Black..." class="w-full h-10 pl-10 pr-9 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:bg-white focus:border-slate-400">
             <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
@@ -127,11 +153,11 @@
 
           <div class="flex items-center flex-wrap justify-between sm:justify-end gap-2">
             <label class="inline-flex items-center gap-1.5 h-9 sm:h-10 px-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs sm:text-sm font-semibold text-emerald-800 cursor-pointer select-none whitespace-nowrap">
-              <input id="onlyInStockToggle" type="checkbox" onchange="renderProducts()" class="w-4 h-4 rounded border-emerald-400 text-emerald-700">
+              <input id="onlyInStockToggle" type="checkbox" onchange="renderProductsDebounced()" class="w-4 h-4 rounded border-emerald-400 text-emerald-700">
               <span>เฉพาะรุ่นมีของพร้อมส่ง</span>
             </label>
             <label class="inline-flex items-center gap-1.5 h-9 sm:h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer select-none whitespace-nowrap">
-              <input id="hideExpiredToggle" type="checkbox" onchange="renderProducts()" class="w-4 h-4 rounded border-slate-300 text-slate-900">
+              <input id="hideExpiredToggle" type="checkbox" onchange="renderProductsDebounced()" class="w-4 h-4 rounded border-slate-300 text-slate-900">
               <span>ซ่อนรุ่นหมดโปรฯ</span>
             </label>
             <div id="resultCount" class="h-9 sm:h-10 px-3 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold flex items-center whitespace-nowrap font-num">0 รุ่น</div>
@@ -476,12 +502,12 @@
         </div>
 
         <div class="android-line-upload-hint hidden p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
-          <span><strong>ผู้ใช้ Android ในแอป LINE:</strong> หากกดเลือกไฟล์แล้วไม่ขึ้น ให้กดเปิดใน Chrome เพื่ออัปโหลดไฟล์ครับ</span>
-          <button type="button" onclick="openInExternalBrowser('excel')" class="btn-press px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap">เปิดใน Chrome</button>
+          <span><strong>เปิดผ่านแอป LINE:</strong> หากกดเลือกไฟล์แล้วไม่ขึ้น ให้กดเปิดใน Browser ภายนอกเพื่ออัปโหลดไฟล์ครับ</span>
+          <button type="button" onclick="openInExternalBrowser('excel')" class="btn-press px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap">เปิดใน Browser</button>
         </div>
 
         <div class="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center bg-slate-50 hover:bg-slate-100/70 transition">
-          <input type="file" id="excelFileInput" onchange="handleExcelSelect(event)" class="sr-only">
+          <input type="file" id="excelFileInput" multiple accept=".xlsx,.xls,.xlsm,.xlsb,.csv,.ods" onchange="handleExcelSelect(event)" class="sr-only">
           <label for="excelFileInput" class="cursor-pointer flex flex-col items-center">
             <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-2">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
@@ -544,12 +570,12 @@
         </div>
 
         <div class="android-line-upload-hint hidden p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
-          <span><strong>ผู้ใช้ Android ในแอป LINE:</strong> หากกดเลือกไฟล์ PDF แล้วไม่ขึ้น ให้กดเปิดใน Chrome เพื่ออัปโหลดไฟล์ครับ</span>
-          <button type="button" onclick="openInExternalBrowser('stock')" class="btn-press px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap">เปิดใน Chrome</button>
+          <span><strong>เปิดผ่านแอป LINE:</strong> หากกดเลือกไฟล์ PDF แล้วไม่ขึ้น ให้กดเปิดใน Browser ภายนอกเพื่ออัปโหลดไฟล์ครับ</span>
+          <button type="button" onclick="openInExternalBrowser('stock')" class="btn-press px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap">เปิดใน Browser</button>
         </div>
 
         <div class="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center bg-slate-50 hover:bg-slate-100/70 transition">
-          <input type="file" id="stockPdfInput" onchange="handleStockPdfSelect(event)" class="sr-only">
+          <input type="file" id="stockPdfInput" multiple accept=".pdf,application/pdf" onchange="handleStockPdfSelect(event)" class="sr-only">
           <label for="stockPdfInput" class="cursor-pointer flex flex-col items-center">
             <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center mb-2">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
@@ -642,8 +668,8 @@
 
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
           <div class="flex flex-wrap items-center gap-2">
-            <select id="adminBrandFilter" onchange="renderAdminImageList()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold bg-white"></select>
-            <input type="text" id="adminImageSearch" oninput="renderAdminImageList()" placeholder="ค้นหารุ่นเพื่อใส่รูป..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white w-44 sm:w-56">
+            <select id="adminBrandFilter" onchange="renderAdminImageListDebounced()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold bg-white"></select>
+            <input type="text" id="adminImageSearch" oninput="renderAdminImageListDebounced()" autocomplete="off" placeholder="ค้นหารุ่นเพื่อใส่รูป..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white w-44 sm:w-56">
             <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer whitespace-nowrap">
               <input type="checkbox" id="adminOnlyMissingImg" onchange="renderAdminImageList()" class="rounded border-slate-300">
               <span>แสดงเฉพาะรุ่นที่ยังไม่มีรูป</span>
@@ -750,11 +776,120 @@
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
 
-    var LINE_CHANNEL_ID = '2012684748';
+    // หมายเหตุความปลอดภัย: LINE Channel ID / Secret / Messaging Token / Sheet ID / Folder ID
+    // ย้ายไปเก็บใน Script Properties ฝั่ง Code.gs ทั้งหมด หน้าเว็บเหลือเพียง URL ของ API (จำเป็นต้องใช้เรียก)
     var GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxfY8isXCLIsKL8egX0zTNVqgZntxSdZw2rLGlgQIOLo3_hwb0R-ZhmpfkJ7N5L6lGKpQ/exec';
     var STORAGE_LINE_KEY = 'jm_wholesale_line_user_v2';
     var STORAGE_SESSION_KEY = 'jm_wholesale_session_token_v2';
+    var STORAGE_SESSION_EXP_KEY = 'jm_wholesale_session_exp_v2';
     var STORAGE_FAST_CACHE_KEY = 'jm_wholesale_fast_cache_v2';
+    var SESSION_OAUTH_STATE_KEY = 'jm_oauth_state';
+    var SESSION_MAX_AGE_MS = 6 * 60 * 60 * 1000; // Session หมดอายุใน 6 ชม. (Server ตรวจซ้ำอีกชั้น)
+
+    var UA = navigator.userAgent || '';
+    var IS_LINE_WEBVIEW = /\bLine\//i.test(UA);
+    var IS_IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var IS_ANDROID = /Android/i.test(UA);
+
+    // ================= GENERIC HELPERS (debounce / chunk render / event delegation) =================
+    function debounce_(fn, wait) {
+      var t = null;
+      return function() {
+        var ctx = this, args = arguments;
+        clearTimeout(t);
+        t = setTimeout(function() { fn.apply(ctx, args); }, wait);
+      };
+    }
+
+    function safeImageUrl_(url) {
+      var s = String(url || '').trim();
+      return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s : '';
+    }
+
+    // สร้าง DOM จาก HTML string ที่ escape แล้ว → DocumentFragment แล้วต่อทีละ chunk ไม่ให้หน้าค้าง
+    var RENDER_JOBS_ = {};
+    function renderInChunks_(container, items, toHtml, jobKey, chunkSize) {
+      var size = chunkSize || 40;
+      var jobId = (RENDER_JOBS_[jobKey] || 0) + 1;
+      RENDER_JOBS_[jobKey] = jobId;
+      container.textContent = '';
+      var idx = 0;
+      var tpl = document.createElement('template');
+      var schedule = window.requestAnimationFrame || function(cb) { return setTimeout(cb, 16); };
+
+      function step() {
+        if (RENDER_JOBS_[jobKey] !== jobId) return; // มีการ render ใหม่มาแทนแล้ว ยกเลิกงานเก่า
+        var end = Math.min(idx + size, items.length);
+        var html = '';
+        for (var i = idx; i < end; i++) html += toHtml(items[i], i);
+        tpl.innerHTML = html;
+        var frag = document.createDocumentFragment();
+        frag.appendChild(tpl.content);
+        container.appendChild(frag);
+        idx = end;
+        if (idx < items.length) schedule(step);
+      }
+      step();
+    }
+
+    // กันการกดซ้อน (touchstart + click / double tap) ใน 450ms บน element เดียวกัน
+    var LAST_ACTIVATION_ = { el: null, at: 0 };
+    function isDuplicateActivation_(el) {
+      var now = Date.now();
+      if (LAST_ACTIVATION_.el === el && now - LAST_ACTIVATION_.at < 450) return true;
+      LAST_ACTIVATION_.el = el;
+      LAST_ACTIVATION_.at = now;
+      return false;
+    }
+
+    // Event delegation: ปุ่มที่สร้างจากข้อมูลใช้ data-* แทน inline onclick (กัน XSS จากชื่อแบรนด์/รุ่น)
+    var DELEGATED_ACTIONS_ = {
+      selectBrand: function(el) { selectBrandTab(el.getAttribute('data-brand') || 'ALL'); },
+      filterMissingBrand: function(el) { filterMissingImagesByBrand(el.getAttribute('data-brand') || 'ALL'); },
+      selectEmail: function(el) { selectSuggestedEmail(el.getAttribute('data-email') || ''); },
+      approveDealer: function(el) { changeDealerStatus(el.getAttribute('data-uid'), 'Approved'); },
+      rejectAmDealer: function(el) { changeDealerStatus(el.getAttribute('data-uid'), 'Rejected'); },
+      openRejectModal: function(el) { openRejectReasonModalByUid(el.getAttribute('data-uid')); },
+      editModel: function(el) { openEditModelByIndex(Number(el.getAttribute('data-idx'))); },
+      saveRowImage: function(el) {
+        var item = (window.LAST_ADMIN_IMAGE_ITEMS || [])[Number(el.getAttribute('data-idx'))];
+        if (item) saveRowModelImage(item.brand, item.modelDesc, 'rowImgUrl_' + el.getAttribute('data-idx'));
+      }
+    };
+
+    document.addEventListener('click', function(e) {
+      var el = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+      if (!el) return;
+      var fn = DELEGATED_ACTIONS_[el.getAttribute('data-action')];
+      if (!fn) return;
+      e.preventDefault();
+      if (el.disabled || isDuplicateActivation_(el)) return;
+      fn(el);
+    });
+
+    document.addEventListener('change', function(e) {
+      var el = e.target;
+      if (!el || el.getAttribute('data-action-change') !== 'rowImageFile') return;
+      var item = (window.LAST_ADMIN_IMAGE_ITEMS || [])[Number(el.getAttribute('data-idx'))];
+      if (item) handleRowModelImageFile(e, item.brand, item.modelDesc);
+    });
+
+    // กันปุ่ม inline onclick เดิมถูกยิงซ้ำจาก ghost click บนมือถือ (capture phase ก่อน handler ของปุ่ม)
+    document.addEventListener('click', function(e) {
+      var btn = e.target && e.target.closest ? e.target.closest('button[onclick]') : null;
+      if (btn && isDuplicateActivation_(btn)) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    }, true);
+
+    // iOS < 15.4: คำนวณความสูงจอจริงแทน 100vh ที่รวมแถบ address bar
+    function updateAppVh_() {
+      document.documentElement.style.setProperty('--app-vh', (window.innerHeight * 0.01) + 'px');
+    }
+    updateAppVh_();
+    window.addEventListener('resize', debounce_(updateAppVh_, 100));
+    window.addEventListener('orientationchange', function() { setTimeout(updateAppVh_, 250); });
 
     var STATE = {
       docTitle: 'Jaymart Wholesale & Stock — ใบราคาขายส่ง & สต็อกสินค้า',
@@ -798,30 +933,87 @@
       return { hex: '#C8102E', rgb: [200, 16, 46] };
     }
 
+    var LOGIN_IN_PROGRESS_ = false;
     function startLineLogin(forceConsent) {
+      if (LOGIN_IN_PROGRESS_) return;
+      LOGIN_IN_PROGRESS_ = true;
       var btn = document.getElementById('btnLineLogin');
+      var originalBtnHtml = btn ? btn.innerHTML : '';
       if (btn) {
         btn.disabled = true;
         btn.textContent = 'กำลังเปิดหน้าขออนุญาต LINE...';
       }
 
-      var redirectUri = getOAuthRedirectUri();
-      var stateToken = 'jm_' + Math.random().toString(36).substring(2, 12);
-      var authUrl = 'https://access.line.me/oauth2/v2.1/authorize' +
-        '?response_type=code' +
-        '&client_id=' + encodeURIComponent(LINE_CHANNEL_ID) +
-        '&redirect_uri=' + encodeURIComponent(redirectUri) +
-        '&state=' + encodeURIComponent(stateToken) +
-        '&scope=' + encodeURIComponent('profile openid') +
-        (forceConsent ? '&prompt=consent' : '');
+      function resetBtn(msg) {
+        LOGIN_IN_PROGRESS_ = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = originalBtnHtml; // คืนค่า markup คงที่ของปุ่มเอง (ไม่มีข้อมูลผู้ใช้)
+        }
+        var errBox = document.getElementById('lineAuthErrorBox');
+        if (errBox && msg) {
+          errBox.textContent = msg;
+          errBox.classList.remove('hidden');
+        }
+      }
 
-      window.location.href = authUrl;
+      // Channel ID และ state (กัน CSRF) ออกโดย Server — ไม่ hardcode ในหน้าเว็บ
+      callBackendApi('getLoginConfig', {}, 15000)
+        .then(function(cfg) {
+          if (!cfg || !cfg.ok || !cfg.channelId || !cfg.state) {
+            resetBtn('ไม่สามารถเริ่มเข้าสู่ระบบได้: ' + ((cfg && cfg.error) || 'กรุณาลองใหม่อีกครั้ง'));
+            return;
+          }
+          try { sessionStorage.setItem(SESSION_OAUTH_STATE_KEY, cfg.state); } catch (e) {}
+          var authUrl = 'https://access.line.me/oauth2/v2.1/authorize' +
+            '?response_type=code' +
+            '&client_id=' + encodeURIComponent(cfg.channelId) +
+            '&redirect_uri=' + encodeURIComponent(getOAuthRedirectUri()) +
+            '&state=' + encodeURIComponent(cfg.state) +
+            '&scope=' + encodeURIComponent('profile openid') +
+            (forceConsent ? '&prompt=consent' : '');
+          window.location.href = authUrl;
+        })
+        .catch(function(err) {
+          resetBtn('เชื่อมต่อผิดพลาด: ' + (err.message || err));
+        });
     }
+
+    function storeSession_(token, lineUser, expiresAt) {
+      STATE.sessionToken = token;
+      STATE.lineUser = lineUser;
+      var exp = Number(expiresAt) || (Date.now() + SESSION_MAX_AGE_MS);
+      exp = Math.min(exp, Date.now() + SESSION_MAX_AGE_MS);
+      try {
+        localStorage.setItem(STORAGE_SESSION_KEY, token);
+        localStorage.setItem(STORAGE_LINE_KEY, JSON.stringify(lineUser));
+        localStorage.setItem(STORAGE_SESSION_EXP_KEY, String(exp));
+      } catch (e) {}
+    }
+
+    function isLocalSessionExpired_() {
+      var exp = 0;
+      try { exp = Number(localStorage.getItem(STORAGE_SESSION_EXP_KEY) || 0); } catch (e) {}
+      return !exp || Date.now() >= exp;
+    }
+
+    // ตรวจ Session หมดอายุ (6 ชม.) ตอนกลับมาที่แท็บ และทุก 1 นาที
+    function enforceSessionTimeout_() {
+      if (!STATE.sessionToken) return;
+      if (isLocalSessionExpired_()) {
+        handleAuthExpired_('เซสชันหมดอายุ (ครบ 6 ชั่วโมง) กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
+      }
+    }
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState === 'visible') enforceSessionTimeout_();
+    });
+    setInterval(enforceSessionTimeout_, 60000);
 
     function clearLocalSession_() {
       try {
         localStorage.removeItem(STORAGE_LINE_KEY);
         localStorage.removeItem(STORAGE_SESSION_KEY);
+        localStorage.removeItem(STORAGE_SESSION_EXP_KEY);
         localStorage.removeItem(STORAGE_FAST_CACHE_KEY);
         localStorage.removeItem('jm_wholesale_line_user_v1');
         localStorage.removeItem('jm_wholesale_admin_session_v1');
@@ -849,6 +1041,9 @@
     }
 
     function switchLineAccount() {
+      if (STATE.sessionToken) {
+        callBackendApi('logout', {}, 8000).catch(function() {}); // ยกเลิก Session ฝั่ง Server ด้วย
+      }
       clearLocalSession_();
       applyDealerGateUI();
       startLineLogin(true);
@@ -887,10 +1082,14 @@
       if (!anyOpen) document.body.style.overflow = '';
     }
 
+    // Debounce 300ms: พิมพ์ค้นหา/เปลี่ยนตัวกรองแบรนด์รัวๆ จะ render แค่ครั้งเดียว
+    var renderProductsDebounced = debounce_(function() { renderProducts(); }, 300);
+    var renderAdminImageListDebounced = debounce_(function() { renderAdminImageList(); }, 300);
+
     function handleSearch() {
       var val = document.getElementById('searchInput').value;
       document.getElementById('clearSearchBtn').classList.toggle('hidden', !val.trim());
-      renderProducts();
+      renderProductsDebounced();
     }
 
     function clearSearch() {
@@ -899,31 +1098,37 @@
       renderProducts();
     }
 
+    var PUBLIC_ACTIONS_ = ['getLoginConfig', 'exchangeLineAuthCode', 'redeemHandoffToken'];
+
     async function callBackendApi(action, payload, timeoutMs) {
-      var controller = new AbortController();
+      var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
       var ms = timeoutMs || 25000;
-      var timer = setTimeout(function() { controller.abort(); }, ms);
+      var timer = setTimeout(function() { if (controller) controller.abort(); }, ms);
 
       try {
         var reqBody = {
           action: action,
           payload: payload || {}
         };
-        if (action !== 'exchangeLineAuthCode' && STATE.sessionToken) {
-          reqBody.sessionToken = STATE.sessionToken;
+        if (PUBLIC_ACTIONS_.indexOf(action) === -1) {
+          if (STATE.sessionToken && isLocalSessionExpired_()) {
+            handleAuthExpired_('เซสชันหมดอายุ (ครบ 6 ชั่วโมง) กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
+            return { ok: false, authError: true, error: 'เซสชันหมดอายุ' };
+          }
+          if (STATE.sessionToken) reqBody.sessionToken = STATE.sessionToken;
         }
 
         var response = await fetch(GAS_API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(reqBody),
-          signal: controller.signal
+          signal: controller ? controller.signal : undefined
         });
         if (!response.ok) {
           throw new Error('HTTP Error ' + response.status);
         }
         var data = await response.json();
-        if (data && data.authError && action !== 'exchangeLineAuthCode') {
+        if (data && data.authError && PUBLIC_ACTIONS_.indexOf(action) === -1) {
           handleAuthExpired_(data.error || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
         }
         return data;
@@ -952,6 +1157,12 @@
       var tabParam = params.get('tab') || '';
       var rejectUidParam = params.get('rejectUid') || '';
       var actionParam = params.get('action') || '';
+      var handoffParam = params.get('handoff') || '';
+      var stateParam = params.get('state') || '';
+      // รับเฉพาะค่าที่รู้จัก — ไม่เชื่อ query string ตรงๆ
+      if (['dealers', 'excel', 'stock', 'images'].indexOf(tabParam) === -1) tabParam = '';
+      if (!/^U[0-9a-f]{32}$/.test(rejectUidParam)) rejectUidParam = '';
+      if (actionParam !== 'edit') actionParam = '';
       if (tabParam) {
         STATE.requestedTab = tabParam;
         try { sessionStorage.setItem('jm_requested_tab', tabParam); } catch (e) {}
@@ -971,13 +1182,44 @@
         try { STATE.requestedAction = sessionStorage.getItem('jm_requested_action') || ''; } catch (e) {}
       }
 
+      // เปิดต่อจาก LINE In-App Browser ใน External Browser ด้วย handoff token ใช้ได้ครั้งเดียว (ไม่ต้องล็อกอินใหม่)
+      if (handoffParam && /^[a-f0-9]{64}$/.test(handoffParam)) {
+        try { window.history.replaceState({}, document.title, getOAuthRedirectUri()); } catch (e) {}
+        setDocDateText('กำลังเข้าสู่ระบบ...');
+        callBackendApi('redeemHandoffToken', { handoffToken: handoffParam })
+          .then(function(res) {
+            if (!res || !res.ok || !res.lineUser || !res.sessionToken) {
+              showAuthError_('เปิดต่อใน Browser ไม่สำเร็จ: ' + ((res && res.error) || 'กรุณาเข้าสู่ระบบด้วย LINE อีกครั้ง'));
+              setDocDateText('กรุณายืนยันตัวตน');
+              applyDealerGateUI();
+              return;
+            }
+            storeSession_(res.sessionToken, res.lineUser, res.expiresAt);
+            handleAccessResult_(res.lineUser.userId, res.access, false);
+          })
+          .catch(function(err) {
+            showAuthError_('เชื่อมต่อผิดพลาด: ' + (err.message || err));
+            setDocDateText('เชื่อมต่อผิดพลาด');
+          });
+        return;
+      }
+
       if (code) {
         var cleanUrl = getOAuthRedirectUri();
         try { window.history.replaceState({}, document.title, cleanUrl); } catch (e) {}
         setDocDateText('กำลังยืนยันบัญชี LINE...');
         showToast('กำลังตรวจสอบข้อมูลบัญชี LINE...');
+        // state ถูกตรวจซ้ำที่ Server (ใช้ได้ครั้งเดียว) — ฝั่งนี้เช็คเพิ่มเมื่อ sessionStorage ยังอยู่
+        var savedState = '';
+        try { savedState = sessionStorage.getItem(SESSION_OAUTH_STATE_KEY) || ''; sessionStorage.removeItem(SESSION_OAUTH_STATE_KEY); } catch (e) {}
+        if (savedState && stateParam && savedState !== stateParam) {
+          showAuthError_('ยืนยันตัวตนไม่สำเร็จ: state ไม่ตรงกัน กรุณาลองใหม่อีกครั้ง');
+          setDocDateText('ยืนยันตัวตนไม่สำเร็จ');
+          applyDealerGateUI();
+          return;
+        }
 
-        callBackendApi('exchangeLineAuthCode', { code: code, redirectUri: cleanUrl })
+        callBackendApi('exchangeLineAuthCode', { code: code, redirectUri: cleanUrl, state: stateParam })
           .then(function(res) {
             if (!res || !res.ok || !res.lineUser || !res.sessionToken) {
               var errBox = document.getElementById('lineAuthErrorBox');
@@ -989,12 +1231,7 @@
               return;
             }
 
-            STATE.sessionToken = res.sessionToken;
-            STATE.lineUser = res.lineUser;
-            try {
-              localStorage.setItem(STORAGE_SESSION_KEY, res.sessionToken);
-              localStorage.setItem(STORAGE_LINE_KEY, JSON.stringify(res.lineUser));
-            } catch (e) {}
+            storeSession_(res.sessionToken, res.lineUser, res.expiresAt);
 
             if (res.access) {
               handleAccessResult_(res.lineUser.userId, res.access, false);
@@ -1019,6 +1256,13 @@
         savedToken = localStorage.getItem(STORAGE_SESSION_KEY) || '';
         savedLine = JSON.parse(localStorage.getItem(STORAGE_LINE_KEY) || 'null');
       } catch (e) {}
+
+      if (savedToken && savedLine && savedLine.userId && isLocalSessionExpired_()) {
+        clearLocalSession_();
+        savedToken = '';
+        savedLine = null;
+        showAuthError_('เซสชันหมดอายุ (ครบ 6 ชั่วโมง) กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
+      }
 
       if (savedToken && savedLine && savedLine.userId) {
         STATE.sessionToken = savedToken;
@@ -1057,6 +1301,14 @@
       STATE.dealerStatus = 'unlogged';
       setDocDateText('กรุณายืนยันตัวตน');
       applyDealerGateUI();
+    }
+
+    function showAuthError_(msg) {
+      var errBox = document.getElementById('lineAuthErrorBox');
+      if (!errBox) return;
+      errBox.className = 'mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs text-left leading-relaxed';
+      errBox.textContent = msg;
+      errBox.classList.remove('hidden');
     }
 
     function setDocDateText(txt, isStale) {
@@ -1183,9 +1435,9 @@
         titleEl.textContent = '⚠️ พบ ' + summary.totalMissing + ' รุ่น จาก ' + summary.brands.length + ' แบรนด์ ที่ยังไม่อัปโหลดรูปภาพ';
       }
       pillsEl.innerHTML = summary.brands.map(function(b) {
-        return '<button type="button" onclick="filterMissingImagesByBrand(\'' + escapeHtml(b.brand) + '\')" class="btn-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white hover:bg-amber-100 border border-amber-300 text-xs font-bold text-amber-950 cursor-pointer">' +
+        return '<button type="button" data-action="filterMissingBrand" data-brand="' + escapeHtml(b.brand) + '" class="btn-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white hover:bg-amber-100 border border-amber-300 text-xs font-bold text-amber-950 cursor-pointer">' +
           '<span>' + escapeHtml(b.brand) + '</span>' +
-          '<span class="px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-num">' + b.count + '</span>' +
+          '<span class="px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-num">' + Number(b.count || 0) + '</span>' +
         '</button>';
       }).join('');
       banner.classList.remove('hidden');
@@ -1386,7 +1638,7 @@
       }
 
       regView.classList.remove('hidden');
-      document.getElementById('regLineAvatar').src = STATE.lineUser.pictureUrl || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(STATE.lineUser.displayName || 'U') + '&background=06C755&color=fff';
+      document.getElementById('regLineAvatar').src = safeImageUrl_(STATE.lineUser.pictureUrl) || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(STATE.lineUser.displayName || 'U') + '&background=06C755&color=fff';
       document.getElementById('regLineName').textContent = STATE.lineUser.displayName || 'ผู้ใช้งาน LINE';
       document.getElementById('regLineUidText').textContent = 'ID: ' + STATE.lineUser.userId.slice(0, 10) + '...';
       toggleRoleFields();
@@ -1494,12 +1746,21 @@
       return map[key] || key;
     }
 
+    function fnv1a_(str) {
+      var h = 0x811c9dc5;
+      for (var i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 0x01000193) >>> 0;
+      }
+      return h.toString(16);
+    }
+
     function isSamsungFinanceBranchCode_(val) {
-      return String(val || '').replace(/\s+/g, '').toUpperCase() === 'C070009588';
+      return fnv1a_(String(val || '').replace(/\s+/g, '').toUpperCase()) === '2bdbb7bf'; // เทียบด้วย hash ไม่เก็บค่าจริงในหน้าเว็บ (Server ตรวจซ้ำ)
     }
 
     function isBranchEmail_(val) {
-      return String(val || '').replace(/\s+/g, '').toLowerCase() === 'jaymart1480.jmart@gmail.com';
+      return fnv1a_(String(val || '').replace(/\s+/g, '').toLowerCase()) === 'ec24600b';
     }
 
     function checkBranchEmailWarning() {
@@ -1618,7 +1879,7 @@
 
       if (savedInfo) {
         if (savedInfo.roleType) {
-          var roleRadio = document.querySelector('input[name="regRoleType"][value="' + savedInfo.roleType + '"]');
+          var roleRadio = Array.from(document.querySelectorAll('input[name="regRoleType"]')).filter(function(r) { return r.value === savedInfo.roleType; })[0];
           if (roleRadio) roleRadio.checked = true;
           toggleRoleFields();
         }
@@ -1730,7 +1991,7 @@
       var domains = ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'co.th'];
       box.innerHTML = domains.map(function(dom) {
         var full = trimmed + '@' + dom;
-        return '<button type="button" onclick="selectSuggestedEmail(\'' + escapeHtml(full) + '\')" class="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">' +
+        return '<button type="button" data-action="selectEmail" data-email="' + escapeHtml(full) + '" class="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">' +
           escapeHtml(full) +
         '</button>';
       }).join('');
@@ -1772,9 +2033,8 @@
         }
       }
 
+      // ชื่อ/รูป LINE ไม่ส่งจากหน้าเว็บ — Server ใช้ค่าจาก Session ที่ยืนยันกับ LINE เอง
       var payload = {
-        lineName: STATE.lineUser.displayName || '',
-        linePicture: STATE.lineUser.pictureUrl || '',
         roleType: roleType
       };
 
@@ -1812,6 +2072,7 @@
         payload.sgFinanceUser = document.getElementById('regSgUser').value.trim();
         payload.phone = document.getElementById('regPhone').value.trim();
         payload.email = document.getElementById('regEmail').value.trim();
+        if (roleType === 'พนักงานร้าน') payload.staffConsent = true;
       }
 
       var btn = document.getElementById('btnSubmitDealerReg');
@@ -1942,7 +2203,7 @@
         var activeClass = isActive
           ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
           : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
-        return '<button type="button" onclick="selectBrandTab(\'' + escapeHtml(b) + '\')" class="btn-press inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer ' + activeClass + '">' +
+        return '<button type="button" data-action="selectBrand" data-brand="' + escapeHtml(b) + '" class="btn-press inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer ' + activeClass + '">' +
           '<span>' + escapeHtml(label) + '</span>' +
           '<span class="px-1.5 py-0.5 rounded-md text-[11px] font-num ' + (isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500') + '">' + count + '</span>' +
         '</button>';
@@ -1952,7 +2213,7 @@
     function selectBrandTab(brand) {
       STATE.activeBrand = brand;
       renderBrandTabs();
-      renderProducts();
+      renderProductsDebounced();
     }
 
     function renderProducts() {
@@ -1984,7 +2245,8 @@
       if (countEl) countEl.textContent = filtered.length + ' รุ่น';
 
       if (!filtered.length) {
-        grid.innerHTML = '';
+        RENDER_JOBS_['productGrid'] = (RENDER_JOBS_['productGrid'] || 0) + 1;
+        grid.textContent = '';
         if (emptyState) emptyState.classList.remove('hidden');
         return;
       }
@@ -1992,7 +2254,8 @@
       if (emptyState) emptyState.classList.add('hidden');
 
       window.LAST_RENDERED_ITEMS = filtered;
-      grid.innerHTML = filtered.map(function(item, itemIdx) {
+      // Chunk rendering (DocumentFragment ทีละ 40 การ์ด) กันหน้าค้างเมื่อสินค้าเยอะ
+      renderInChunks_(grid, filtered, function(item, itemIdx) {
         var theme = getBrandTheme(item.brand);
         var promo = getPromoInfo(item.period);
         var isInactive = promo.state !== 'active';
@@ -2011,7 +2274,7 @@
           : '';
 
         var imgHtml = item.imageUrl
-          ? '<img src="' + escapeHtml(item.imageUrl) + '" alt="' + escapeHtml(item.modelDesc) + '" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-contain p-3 transition duration-300">'
+          ? '<img src="' + escapeHtml(safeImageUrl_(item.imageUrl)) + '" alt="' + escapeHtml(item.modelDesc) + '" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-contain p-3 transition duration-300">'
           : '<div class="w-full h-full flex flex-col items-center justify-center text-slate-300 p-4">' +
               '<svg class="w-10 h-10 mb-1" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>' +
               '<span class="text-[11px] font-medium text-slate-400">ไม่มีรูปภาพ</span>' +
@@ -2029,13 +2292,13 @@
           var chips = item.stockColors.filter(function(c) { return c.qty > 0; }).map(function(c) {
             return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[10px] sm:text-[11px] font-semibold text-emerald-800">' +
               '<span>' + escapeHtml(c.color) + '</span>' +
-              '<span class="font-bold font-num text-emerald-950">(' + c.qty + ')</span>' +
+              '<span class="font-bold font-num text-emerald-950">(' + Number(c.qty || 0) + ')</span>' +
             '</span>';
           }).join('');
           stockHtml = '<div class="pt-1.5 border-t border-slate-100 space-y-1.5">' +
             '<div class="flex items-center justify-between text-[11px]">' +
               '<span class="font-bold text-emerald-700">สต็อกพร้อมส่ง</span>' +
-              '<span class="px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold font-num text-[10px]">รวม ' + item.stockTotal + ' เครื่อง</span>' +
+              '<span class="px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold font-num text-[10px]">รวม ' + Number(item.stockTotal || 0) + ' เครื่อง</span>' +
             '</div>' +
             '<div class="flex flex-wrap gap-1">' + chips + '</div>' +
           '</div>';
@@ -2056,7 +2319,7 @@
           : '';
 
         var adminEditHtml = STATE.isAdmin
-          ? '<button type="button" onclick="openEditModelByIndex(' + itemIdx + ')" class="btn-press w-full mt-1.5 h-8 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer">✎ แก้ไขราคา / รายละเอียด</button>'
+          ? '<button type="button" data-action="editModel" data-idx="' + itemIdx + '" class="btn-press w-full mt-1.5 h-8 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer">✎ แก้ไขราคา / รายละเอียด</button>'
           : '';
 
         return '<article class="product-card bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col ' + (isInactive ? 'expired-card' : '') + '">' +
@@ -2087,7 +2350,7 @@
             '</div>' +
           '</div>' +
         '</article>';
-      }).join('');
+      }, 'productGrid', 40);
     }
 
     // ================= EDIT MODEL PRICE & DETAILS (ADMIN) =================
@@ -2264,6 +2527,23 @@
       var pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
       closeModal('pdfModal');
 
+      // LINE In-App Browser (iOS/Android) บล็อกการดาวน์โหลดไฟล์ผ่าน blob/anchor → ลอง share ก่อน
+      // ถ้าไม่ได้ ให้เสนอเปิด External Browser อัตโนมัติ และมี Blob/Data URI เป็นทางเลือกสุดท้าย
+      if (IS_LINE_WEBVIEW) {
+        var shared = false;
+        if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+          try {
+            await navigator.share({ files: [pdfFile], title: titleText, text: titleText });
+            shared = true;
+            showToast('ส่ง/บันทึกไฟล์ PDF เรียบร้อยแล้ว');
+          } catch (shareErr) {
+            if (shareErr && shareErr.name === 'AbortError') return;
+          }
+        }
+        if (!shared) await lineWebviewPdfFallback_(doc, pdfBlob, fileName);
+        return;
+      }
+
       if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
         try {
           await navigator.share({
@@ -2281,6 +2561,41 @@
       } else {
         doc.save(fileName);
         showToast('ดาวน์โหลดไฟล์ PDF เรียบร้อยแล้ว');
+      }
+    }
+
+    function blobToDataUri_(blob) {
+      return new Promise(function(resolve, reject) {
+        var fr = new FileReader();
+        fr.onload = function() { resolve(fr.result); };
+        fr.onerror = function() { reject(new Error('แปลงไฟล์ไม่สำเร็จ')); };
+        fr.readAsDataURL(blob);
+      });
+    }
+
+    async function lineWebviewPdfFallback_(doc, pdfBlob, fileName) {
+      var goExternal = window.confirm('แอป LINE ไม่รองรับการดาวน์โหลดไฟล์โดยตรง\n\nกด "ตกลง" เพื่อเปิดใน Browser ภายนอก (Safari/Chrome) แล้วกดดาวน์โหลดอีกครั้ง\nกด "ยกเลิก" เพื่อลองเปิดไฟล์ PDF ในหน้านี้');
+      if (goExternal) {
+        openInExternalBrowser('');
+        return;
+      }
+      try {
+        var dataUri = await blobToDataUri_(pdfBlob); // Data URI fallback
+        var win = window.open('', '_blank');
+        if (win && win.document) {
+          win.document.title = fileName;
+          var frame = win.document.createElement('iframe');
+          frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
+          frame.src = dataUri;
+          win.document.body.style.margin = '0';
+          win.document.body.appendChild(frame);
+          showToast('เปิดไฟล์ PDF แล้ว กดปุ่มแชร์/บันทึกในหน้าต่างใหม่');
+        } else {
+          window.location.href = URL.createObjectURL(pdfBlob);
+        }
+      } catch (err) {
+        showToast('เปิดไฟล์ไม่สำเร็จ กรุณาเปิดหน้านี้ใน Browser ภายนอก');
+        openInExternalBrowser('');
       }
     }
 
@@ -2745,7 +3060,7 @@
               ? '<span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-bold">ย้ายเครื่องแล้ว</span>'
               : '<span class="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold">รออนุมัติ</span>'));
 
-        var avatar = d.linePicture || ('https://ui-avatars.com/api/?name=' + encodeURIComponent(d.lineName || 'U') + '&background=E2E8F0&color=334155');
+        var avatar = safeImageUrl_(d.linePicture) || ('https://ui-avatars.com/api/?name=' + encodeURIComponent(d.lineName || 'U') + '&background=E2E8F0&color=334155');
 
         return '<div class="p-4 rounded-2xl border ' + (isPending ? 'border-amber-300 bg-amber-50/30' : 'border-slate-200 bg-white') + ' flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
           '<div class="flex items-start gap-3 min-w-0">' +
@@ -2769,10 +3084,10 @@
             '</div>' +
           '</div>' +
           '<div class="flex items-center gap-2 shrink-0 self-end sm:self-center">' +
-            (!isApproved ? '<button type="button" onclick="changeDealerStatus(\'' + escapeHtml(d.lineUserId) + '\', \'Approved\')" class="btn-press h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">อนุมัติ</button>' : '') +
+            (!isApproved ? '<button type="button" data-action="approveDealer" data-uid="' + escapeHtml(d.lineUserId) + '" class="btn-press h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">อนุมัติ</button>' : '') +
             (isAm
-              ? (d.status !== 'Rejected' ? '<button type="button" onclick="changeDealerStatus(\'' + escapeHtml(d.lineUserId) + '\', \'Rejected\')" class="btn-press h-9 px-3.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer">ไม่อนุมัติ</button>' : '')
-              : '<button type="button" onclick="openRejectReasonModalByUid(\'' + escapeHtml(d.lineUserId) + '\')" class="btn-press h-9 px-3.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer">' + (d.status === 'Rejected' ? 'แก้จุดที่ไม่อนุมัติ' : 'ไม่อนุมัติ / แจ้งแก้ไข') + '</button>') +
+              ? (d.status !== 'Rejected' ? '<button type="button" data-action="rejectAmDealer" data-uid="' + escapeHtml(d.lineUserId) + '" class="btn-press h-9 px-3.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer">ไม่อนุมัติ</button>' : '')
+              : '<button type="button" data-action="openRejectModal" data-uid="' + escapeHtml(d.lineUserId) + '" class="btn-press h-9 px-3.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer">' + (d.status === 'Rejected' ? 'แก้จุดที่ไม่อนุมัติ' : 'ไม่อนุมัติ / แจ้งแก้ไข') + '</button>') +
           '</div>' +
         '</div>';
       }).join('');
@@ -2879,143 +3194,210 @@
       return String(val).trim();
     }
 
-    function handleExcelSelect(e) {
-      var file = e.target.files && e.target.files[0];
-      if (!file) return;
-      if (!/\.(xlsx|xls|xlsm|xlsb|csv|ods)$/i.test(file.name)) {
-        showToast('กรุณาเลือกไฟล์ Excel (.xlsx, .xls, .csv)');
+    // ---- คิวอัปโหลด Excel: เลือกได้หลายไฟล์ ประมวลผลทีละไฟล์ตามลำดับ แล้ว merge ตามแบรนด์ ----
+    // กติกา: แบรนด์เดียวกันในไฟล์หลังสุดชนะ (ต่อรุ่น), แบรนด์ที่ไม่อยู่ในไฟล์ไม่ถูกแตะ (Server merge ตามแบรนด์)
+    STATE.excelQueue = [];
+
+    function parseExcelBuffer_(file, buf) {
+    var wb = XLSX.read(buf, { type: 'array' });
+    var sheetName = wb.SheetNames.indexOf('ภาพรวม') !== -1 ? 'ภาพรวม' : wb.SheetNames[0];
+    var rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
+
+    var headerIdx = -1;
+    var colMap = { brand: 0, model: 1, wholesale: 2, rrp: 3, period: -1, periodEnd: -1 };
+
+    for (var r = 0; r < Math.min(rows.length, 15); r++) {
+      var rowLower = rows[r].map(function(c) { return String(c || '').trim().toLowerCase(); });
+      var bIdx = rowLower.findIndex(function(c) { return c === 'brand' || c === 'แบรนด์'; });
+      var mIdx = rowLower.findIndex(function(c) { return c.indexOf('model') !== -1 || c.indexOf('รุ่น') !== -1; });
+      if (bIdx !== -1 && mIdx !== -1) {
+        headerIdx = r;
+        colMap.brand = bIdx;
+        colMap.model = mIdx;
+        var wIdx = rowLower.findIndex(function(c) { return c.indexOf('ส่ง') !== -1 || c.indexOf('wholesale') !== -1; });
+        var rIdx = rowLower.findIndex(function(c) { return c.indexOf('rrp') !== -1 || c.indexOf('ปกติ') !== -1; });
+        var pIdx = rowLower.findIndex(function(c) { return c.indexOf('ระยะ') !== -1 || c.indexOf('period') !== -1; });
+        if (wIdx !== -1) colMap.wholesale = wIdx;
+        if (rIdx !== -1) colMap.rrp = rIdx;
+        if (pIdx !== -1) {
+          colMap.period = pIdx;
+          var nextHeader = rowLower[pIdx + 1] || '';
+          var sampleNext = (rows[r + 1] && rows[r + 1][pIdx + 1] !== undefined) ? rows[r + 1][pIdx + 1] : '';
+          if (
+            nextHeader.indexOf('สิ้นสุด') !== -1 || nextHeader.indexOf('ถึง') !== -1 ||
+            nextHeader.indexOf('end') !== -1 || nextHeader === 'feqq' ||
+            (typeof sampleNext === 'number' && sampleNext > 30000 && sampleNext < 70000)
+          ) {
+            colMap.periodEnd = pIdx + 1;
+          }
+        }
+        break;
+      }
+    }
+
+    var startRow = headerIdx !== -1 ? headerIdx + 1 : 4;
+    var parsedItems = [];
+
+    for (var i = startRow; i < rows.length; i++) {
+      var row = rows[i];
+      var brand = String(row[colMap.brand] || '').trim();
+      var modelDesc = String(row[colMap.model] || '').trim();
+      var wholesale = Number(String(row[colMap.wholesale] || '').replace(/,/g, '').trim());
+      var rrp = Number(String(row[colMap.rrp] || '').replace(/,/g, '').trim());
+
+      var pStart = colMap.period !== -1 ? formatExcelDateCell_(row[colMap.period]) : '';
+      var pEnd = colMap.periodEnd !== -1 ? formatExcelDateCell_(row[colMap.periodEnd]) : '';
+      var period = (pStart && pEnd) ? (pStart + ' - ' + pEnd) : (pStart || pEnd);
+
+      if (!brand || !modelDesc || isNaN(wholesale) || wholesale <= 0) continue;
+      if (isNaN(rrp)) rrp = 0;
+
+      parsedItems.push({
+        brand: brand,
+        modelDesc: modelDesc,
+        wholesale: wholesale,
+        rrp: rrp,
+        period: period
+      });
+    }
+
+    if (!parsedItems.length) {
+      throw new Error('ไม่พบรายการสินค้าในไฟล์ ' + file.name + ' กรุณาตรวจสอบหัวตาราง');
+    }
+
+    var docDate = '';
+    var topLimit = headerIdx !== -1 ? headerIdx : Math.min(rows.length, 5);
+    for (var tr = 0; tr < topLimit && !docDate; tr++) {
+      var tRow = rows[tr] || [];
+      for (var tc = 0; tc < tRow.length; tc++) {
+        var cellVal = tRow[tc];
+        if (cellVal === null || cellVal === undefined || cellVal === '') continue;
+        if ((typeof cellVal === 'number' && cellVal > 30000 && cellVal < 70000) || (cellVal instanceof Date)) {
+          docDate = formatExcelDateCell_(cellVal);
+          break;
+        }
+        var cellStr = String(cellVal).trim();
+        var dm = cellStr.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+        if (dm) {
+          docDate = ('0' + dm[1]).slice(-2) + '/' + ('0' + dm[2]).slice(-2) + '/' + String(dm[3]).slice(-2);
+          break;
+        }
+        var dm2 = cellStr.match(/(\d{1,2})\s*[- ]\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*[- ]\s*(\d{2,4})/i);
+        if (dm2) {
+          var mMap = { jan:'01', feb:'02', mar:'03', apr:'04', may:'05', jun:'06', jul:'07', aug:'08', sep:'09', oct:'10', nov:'11', dec:'12' };
+          var monStr = mMap[dm2[2].toLowerCase()];
+          var yrNum = Number(dm2[3]);
+          if (yrNum < 100) yrNum += 2000;
+          if (yrNum > 2400) yrNum -= 543;
+          docDate = ('0' + dm2[1]).slice(-2) + '/' + monStr + '/' + String(yrNum).slice(-2);
+          break;
+        }
+      }
+    }
+    if (!docDate) {
+      var now = new Date();
+      docDate = ('0' + now.getDate()).slice(-2) + '/' + ('0' + (now.getMonth() + 1)).slice(-2) + '/' + String(now.getFullYear()).slice(-2);
+    }
+      return { fileName: file.name, docDate: docDate, items: parsedItems };
+    }
+
+    function rebuildExcelPayloadFromQueue_() {
+      var merged = {};
+      var order = [];
+      var docDate = '';
+      STATE.excelQueue.forEach(function(entry) {
+        if (entry.docDate) docDate = entry.docDate;
+        entry.items.forEach(function(it) {
+          var key = normalizeBrandDisplay_(it.brand) + '|' + it.modelDesc.toLowerCase().replace(/\s+/g, ' ');
+          if (!merged[key]) order.push(key);
+          merged[key] = it;
+        });
+      });
+      var items = order.map(function(k) { return merged[k]; });
+      STATE.parsedExcelPayload = items.length ? { docDate: docDate, items: items } : null;
+      return STATE.parsedExcelPayload;
+    }
+
+    function renderExcelPreview_() {
+      var payload = STATE.parsedExcelPayload;
+      if (!payload) {
+        document.getElementById('excelPreviewSection').classList.add('hidden');
+        return;
+      }
+      var brandSet = {};
+      payload.items.forEach(function(it) { brandSet[normalizeBrandDisplay_(it.brand)] = true; });
+      var brandList = Object.keys(brandSet);
+      setExcelStep(2);
+      document.getElementById('excelSummaryText').textContent =
+        payload.items.length + ' รายการ จาก ' + brandList.length + ' แบรนด์ (' + brandList.join(', ') + ') • วันที่อัปเดต ' + payload.docDate +
+        ' • ไฟล์ ' + STATE.excelQueue.length + ' ไฟล์';
+      document.getElementById('excelPreviewSection').classList.remove('hidden');
+      renderInChunks_(document.getElementById('excelPreviewBody'), payload.items.slice(0, 300), function(item) {
+        return '<tr>' +
+          '<td class="p-2 text-emerald-600 font-bold">✓ พร้อม</td>' +
+          '<td class="p-2 font-semibold">' + escapeHtml(item.brand) + '</td>' +
+          '<td class="p-2">' + escapeHtml(item.modelDesc) + '</td>' +
+          '<td class="p-2 text-right font-bold font-num">' + formatMoney(item.wholesale) + '</td>' +
+          '<td class="p-2 text-right text-slate-500 font-num">' + formatMoney(item.rrp) + '</td>' +
+          '<td class="p-2 text-slate-600 font-num">' + escapeHtml(item.period || '-') + '</td>' +
+        '</tr>';
+      }, 'excelPreview', 50);
+    }
+
+    var EXCEL_PARSING_ = false;
+    async function handleExcelSelect(e) {
+      var files = Array.prototype.slice.call((e.target.files) || []);
+      if (!files.length) return;
+      if (EXCEL_PARSING_) {
+        showToast('กำลังอ่านไฟล์ก่อนหน้า กรุณารอสักครู่');
         e.target.value = '';
         return;
       }
-      document.getElementById('excelSelectedFileName').textContent = 'ไฟล์ที่เลือก: ' + file.name;
+      if (!window.XLSX) {
+        showToast('ไม่พบไลบรารี Excel กรุณารีเฟรชหน้าเว็บ');
+        e.target.value = '';
+        return;
+      }
 
-      var reader = new FileReader();
-      reader.onload = function(evt) {
-        try {
-          var wb = XLSX.read(evt.target.result, { type: 'array' });
-          var sheetName = wb.SheetNames.indexOf('ภาพรวม') !== -1 ? 'ภาพรวม' : wb.SheetNames[0];
-          var rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
-
-          var headerIdx = -1;
-          var colMap = { brand: 0, model: 1, wholesale: 2, rrp: 3, period: -1, periodEnd: -1 };
-
-          for (var r = 0; r < Math.min(rows.length, 15); r++) {
-            var rowLower = rows[r].map(function(c) { return String(c || '').trim().toLowerCase(); });
-            var bIdx = rowLower.findIndex(function(c) { return c === 'brand' || c === 'แบรนด์'; });
-            var mIdx = rowLower.findIndex(function(c) { return c.indexOf('model') !== -1 || c.indexOf('รุ่น') !== -1; });
-            if (bIdx !== -1 && mIdx !== -1) {
-              headerIdx = r;
-              colMap.brand = bIdx;
-              colMap.model = mIdx;
-              var wIdx = rowLower.findIndex(function(c) { return c.indexOf('ส่ง') !== -1 || c.indexOf('wholesale') !== -1; });
-              var rIdx = rowLower.findIndex(function(c) { return c.indexOf('rrp') !== -1 || c.indexOf('ปกติ') !== -1; });
-              var pIdx = rowLower.findIndex(function(c) { return c.indexOf('ระยะ') !== -1 || c.indexOf('period') !== -1; });
-              if (wIdx !== -1) colMap.wholesale = wIdx;
-              if (rIdx !== -1) colMap.rrp = rIdx;
-              if (pIdx !== -1) {
-                colMap.period = pIdx;
-                var nextHeader = rowLower[pIdx + 1] || '';
-                var sampleNext = (rows[r + 1] && rows[r + 1][pIdx + 1] !== undefined) ? rows[r + 1][pIdx + 1] : '';
-                if (
-                  nextHeader.indexOf('สิ้นสุด') !== -1 || nextHeader.indexOf('ถึง') !== -1 ||
-                  nextHeader.indexOf('end') !== -1 || nextHeader === 'feqq' ||
-                  (typeof sampleNext === 'number' && sampleNext > 30000 && sampleNext < 70000)
-                ) {
-                  colMap.periodEnd = pIdx + 1;
-                }
-              }
-              break;
-            }
+      EXCEL_PARSING_ = true;
+      var okNames = [];
+      var errors = [];
+      try {
+        for (var i = 0; i < files.length; i++) {
+          var file = files[i];
+          if (!/\.(xlsx|xls|xlsm|xlsb|csv|ods)$/i.test(file.name)) {
+            errors.push(file.name + ' (นามสกุลไม่รองรับ)');
+            continue;
           }
-
-          var startRow = headerIdx !== -1 ? headerIdx + 1 : 4;
-          var parsedItems = [];
-
-          for (var i = startRow; i < rows.length; i++) {
-            var row = rows[i];
-            var brand = String(row[colMap.brand] || '').trim();
-            var modelDesc = String(row[colMap.model] || '').trim();
-            var wholesale = Number(String(row[colMap.wholesale] || '').replace(/,/g, '').trim());
-            var rrp = Number(String(row[colMap.rrp] || '').replace(/,/g, '').trim());
-
-            var pStart = colMap.period !== -1 ? formatExcelDateCell_(row[colMap.period]) : '';
-            var pEnd = colMap.periodEnd !== -1 ? formatExcelDateCell_(row[colMap.periodEnd]) : '';
-            var period = (pStart && pEnd) ? (pStart + ' - ' + pEnd) : (pStart || pEnd);
-
-            if (!brand || !modelDesc || isNaN(wholesale) || wholesale <= 0) continue;
-            if (isNaN(rrp)) rrp = 0;
-
-            parsedItems.push({
-              brand: brand,
-              modelDesc: modelDesc,
-              wholesale: wholesale,
-              rrp: rrp,
-              period: period
-            });
+          if (file.size > 15 * 1024 * 1024) {
+            errors.push(file.name + ' (ไฟล์ใหญ่เกิน 15MB)');
+            continue;
           }
-
-          if (!parsedItems.length) {
-            showToast('ไม่พบรายการสินค้าในไฟล์ Excel กรุณาตรวจสอบหัวตาราง');
-            return;
+          document.getElementById('excelSelectedFileName').textContent = 'กำลังอ่านไฟล์ ' + (i + 1) + '/' + files.length + ': ' + file.name;
+          try {
+            var buf = await readFileAsArrayBuffer_(file);
+            await new Promise(function(r) { setTimeout(r, 0); }); // คืน UI thread ระหว่างไฟล์ กันหน้าค้าง
+            var entry = parseExcelBuffer_(file, buf);
+            // ไฟล์ชื่อเดิมซ้ำ → แทนที่รายการคิวเดิมของไฟล์นั้น ไม่ซ้อนสองรอบ
+            STATE.excelQueue = STATE.excelQueue.filter(function(q) { return q.fileName !== entry.fileName; });
+            STATE.excelQueue.push(entry);
+            okNames.push(file.name);
+          } catch (err) {
+            errors.push(file.name + ' (' + (err.message || err) + ')');
           }
-
-          var docDate = '';
-          var topLimit = headerIdx !== -1 ? headerIdx : Math.min(rows.length, 5);
-          for (var tr = 0; tr < topLimit && !docDate; tr++) {
-            var tRow = rows[tr] || [];
-            for (var tc = 0; tc < tRow.length; tc++) {
-              var cellVal = tRow[tc];
-              if (cellVal === null || cellVal === undefined || cellVal === '') continue;
-              if ((typeof cellVal === 'number' && cellVal > 30000 && cellVal < 70000) || (cellVal instanceof Date)) {
-                docDate = formatExcelDateCell_(cellVal);
-                break;
-              }
-              var cellStr = String(cellVal).trim();
-              var dm = cellStr.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
-              if (dm) {
-                docDate = ('0' + dm[1]).slice(-2) + '/' + ('0' + dm[2]).slice(-2) + '/' + String(dm[3]).slice(-2);
-                break;
-              }
-              var dm2 = cellStr.match(/(\d{1,2})\s*[- ]\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*[- ]\s*(\d{2,4})/i);
-              if (dm2) {
-                var mMap = { jan:'01', feb:'02', mar:'03', apr:'04', may:'05', jun:'06', jul:'07', aug:'08', sep:'09', oct:'10', nov:'11', dec:'12' };
-                var monStr = mMap[dm2[2].toLowerCase()];
-                var yrNum = Number(dm2[3]);
-                if (yrNum < 100) yrNum += 2000;
-                if (yrNum > 2400) yrNum -= 543;
-                docDate = ('0' + dm2[1]).slice(-2) + '/' + monStr + '/' + String(yrNum).slice(-2);
-                break;
-              }
-            }
-          }
-          if (!docDate) {
-            var now = new Date();
-            docDate = ('0' + now.getDate()).slice(-2) + '/' + ('0' + (now.getMonth() + 1)).slice(-2) + '/' + String(now.getFullYear()).slice(-2);
-          }
-
-          STATE.parsedExcelPayload = { docDate: docDate, items: parsedItems };
-          setExcelStep(2);
-
-          document.getElementById('excelSummaryText').textContent = parsedItems.length + ' รายการ (วันที่อัปเดต ' + docDate + ')';
-          document.getElementById('excelPreviewSection').classList.remove('hidden');
-
-          var bodyEl = document.getElementById('excelPreviewBody');
-          bodyEl.innerHTML = parsedItems.slice(0, 150).map(function(item) {
-            return '<tr>' +
-              '<td class="p-2 text-emerald-600 font-bold">✓ พร้อม</td>' +
-              '<td class="p-2 font-semibold">' + escapeHtml(item.brand) + '</td>' +
-              '<td class="p-2">' + escapeHtml(item.modelDesc) + '</td>' +
-              '<td class="p-2 text-right font-bold font-num">' + formatMoney(item.wholesale) + '</td>' +
-              '<td class="p-2 text-right text-slate-500 font-num">' + formatMoney(item.rrp) + '</td>' +
-              '<td class="p-2 text-slate-600 font-num">' + escapeHtml(item.period || '-') + '</td>' +
-            '</tr>';
-          }).join('');
-        } catch (err) {
-          showToast('อ่านไฟล์ Excel ไม่สำเร็จ: ' + (err.message || err));
         }
-      };
-      reader.onloadend = function() { if (e && e.target) e.target.value = ''; };
-      reader.readAsArrayBuffer(file);
+      } finally {
+        EXCEL_PARSING_ = false;
+        e.target.value = '';
+      }
+
+      rebuildExcelPayloadFromQueue_();
+      document.getElementById('excelSelectedFileName').textContent = STATE.excelQueue.length
+        ? ('ไฟล์ในคิว: ' + STATE.excelQueue.map(function(q) { return q.fileName; }).join(', '))
+        : 'ระบบจะอ่านคอลัมน์ Brand, MODEL_DESC, ราคาส่ง, RRP และระยะเวลาให้อัตโนมัติ';
+      renderExcelPreview_();
+      if (errors.length) showToast('อ่านไม่สำเร็จ: ' + errors.join(' | '));
+      else if (okNames.length > 1) showToast('เพิ่ม ' + okNames.length + ' ไฟล์เข้าคิวและรวมข้อมูลตามแบรนด์แล้ว');
     }
 
     function confirmExcelUpload() {
@@ -3040,7 +3422,14 @@
           return;
         }
         setExcelStep(3);
+        STATE.excelQueue = [];
+        STATE.parsedExcelPayload = null;
+        document.getElementById('excelPreviewSection').classList.add('hidden');
+        document.getElementById('excelSelectedFileName').textContent = 'อัปโหลดสำเร็จ — เลือกไฟล์ถัดไปได้เลย (แบรนด์อื่นจะไม่ถูกแตะ)';
         var extraMsg = '';
+        if (res.mergedBrands && res.mergedBrands.length) {
+          extraMsg += ' | แบรนด์ที่อัปเดต: ' + res.mergedBrands.join(', ');
+        }
         if (res.newBrands && res.newBrands.length) {
           extraMsg += ' | แบรนด์ใหม่: ' + res.newBrands.join(', ');
         }
@@ -3160,25 +3549,222 @@
       });
     }
 
+    // เปิดหน้าเดิมใน Browser ภายนอก พร้อม handoff token ใช้ครั้งเดียว (หมดอายุ 2 นาที) → ไม่ต้องล็อกอิน LINE ใหม่
     function openInExternalBrowser(tabName) {
       var base = getOAuthRedirectUri();
-      var url = base + '?openExternalBrowser=1' + (tabName ? ('&tab=' + encodeURIComponent(tabName)) : '');
-      window.location.href = url;
+      var safeTab = ['dealers', 'excel', 'stock', 'images'].indexOf(tabName) !== -1 ? tabName : '';
+
+      function go(handoff) {
+        var url = base + '?openExternalBrowser=1' +
+          (safeTab ? ('&tab=' + encodeURIComponent(safeTab)) : '') +
+          (handoff ? ('&handoff=' + encodeURIComponent(handoff)) : '');
+        window.location.href = url;
+      }
+
+      if (!STATE.sessionToken) { go(''); return; }
+      showToast('กำลังเปิด Browser ภายนอก...');
+      callBackendApi('createHandoffToken', {}, 10000)
+        .then(function(res) { go(res && res.ok ? res.handoffToken : ''); })
+        .catch(function() { go(''); });
     }
 
+    // แจ้งเตือนเมื่ออยู่ใน LINE In-App Browser (iOS/Android): file picker / ดาวน์โหลดอาจใช้ไม่ได้
     function checkAndroidLineUploadHint_() {
-      var ua = navigator.userAgent || '';
-      var isAndroidLine = /Android/i.test(ua) && /Line\//i.test(ua);
       document.querySelectorAll('.android-line-upload-hint').forEach(function(el) {
-        el.classList.toggle('hidden', !isAndroidLine);
+        el.classList.toggle('hidden', !IS_LINE_WEBVIEW);
       });
     }
 
+    // ---- คิวอัปโหลดสต็อก PDF: เลือกได้หลายไฟล์ ทีละไฟล์ตามลำดับ แล้ว merge ตามรหัสสินค้า ----
+    STATE.stockQueue = [];
+
+    async function parseStockPdfFile_(file) {
+    var arrayBuf = await readFileAsArrayBuffer_(file);
+    var pdf;
+    try {
+      pdf = await pdfjsLib.getDocument({ data: arrayBuf.slice(0) }).promise;
+    } catch (workerErr) {
+      pdf = await pdfjsLib.getDocument({ data: arrayBuf.slice(0), disableWorker: true }).promise;
+    }
+    var printedDate = '';
+    var rawRows = [];
+
+    for (var pNum = 1; pNum <= pdf.numPages; pNum++) {
+      var page = await pdf.getPage(pNum);
+      var textContent = await page.getTextContent();
+      var items = textContent.items || [];
+
+      var lines = [];
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        var str = String(it.str || '').trim();
+        if (!str) continue;
+        var x = it.transform ? it.transform[4] : 0;
+        var y = it.transform ? it.transform[5] : 0;
+
+        var matchedLine = null;
+        for (var li = 0; li < lines.length; li++) {
+          if (Math.abs(lines[li].y - y) <= 3.5) {
+            matchedLine = lines[li];
+            break;
+          }
+        }
+        if (!matchedLine) {
+          matchedLine = { y: y, tokens: [] };
+          lines.push(matchedLine);
+        }
+        matchedLine.tokens.push({ x: x, str: str });
+      }
+
+      lines.sort(function(a, b) { return b.y - a.y; });
+
+      var headerFound = false;
+      for (var l = 0; l < lines.length; l++) {
+        var toks = lines[l].tokens.sort(function(a, b) { return a.x - b.x; });
+        var lineText = toks.map(function(t) { return t.str; }).join(' ');
+
+        if (!printedDate) {
+          var pm = lineText.match(/Printed\s*Date\s*:\s*([0-9]{1,2}\/[0-9]{1,2}\/[0-9]{2,4}(?:\s+[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)?)/i);
+          if (pm) printedDate = pm[1].trim();
+        }
+
+        if (lineText.indexOf('Item Code') !== -1 && lineText.indexOf('Description') !== -1) {
+          headerFound = true;
+          continue;
+        }
+        if (lineText.indexOf('Grand Total') !== -1) continue;
+
+        var colCode = [];
+        var colDesc = [];
+        var colUom = [];
+        var colQty = [];
+
+        for (var ti = 0; ti < toks.length; ti++) {
+          var tk = toks[ti];
+          if (tk.x < 90) colCode.push(tk.str);
+          else if (tk.x >= 90 && tk.x < 365) colDesc.push(tk.str);
+          else if (tk.x >= 365 && tk.x < 425) colUom.push(tk.str);
+          else if (tk.x >= 720) colQty.push(tk.str);
+        }
+
+        var itemCode = colCode.join('').replace(/\s+/g, '');
+        var descPart = colDesc.join(' ').trim();
+        var uom = colUom.join(' ').trim();
+        var qtyStr = colQty.join('').replace(/,/g, '').trim();
+
+        if (/^\d{10,}$/.test(itemCode)) {
+          rawRows.push({
+            itemCode: itemCode,
+            rawDescription: descPart,
+            uom: uom,
+            qty: Number(qtyStr)
+          });
+        } else if (headerFound && !itemCode && !uom && !qtyStr && descPart && rawRows.length > 0) {
+          rawRows[rawRows.length - 1].rawDescription = (rawRows[rawRows.length - 1].rawDescription + ' ' + descPart).trim();
+        }
+      }
+    }
+
+    var keptItems = [];
+    var skippedDemo = 0;
+    var skippedSim = 0;
+    var skippedZero = 0;
+    var totalUnits = 0;
+
+    for (var r = 0; r < rawRows.length; r++) {
+      var row = rawRows[r];
+      var dTxt = row.rawDescription || '';
+
+      if (/\bDEMO\b/i.test(dTxt) || /^DEMO/i.test(dTxt)) {
+        skippedDemo++;
+        continue;
+      }
+      if (row.uom === 'ใบ' || /^SIM\b/i.test(dTxt)) {
+        skippedSim++;
+        continue;
+      }
+      if (isNaN(row.qty) || row.qty <= 0) {
+        skippedZero++;
+        continue;
+      }
+
+      var parsed = parseStockDescription_(dTxt);
+      totalUnits += row.qty;
+      keptItems.push({
+        itemCode: row.itemCode,
+        brand: parsed.brand,
+        modelName: parsed.modelName,
+        capacity: parsed.capacity,
+        color: parsed.color,
+        qty: row.qty,
+        uom: row.uom,
+        rawDescription: dTxt
+      });
+    }
+      return {
+        fileName: file.name,
+        printedDate: printedDate,
+        items: keptItems,
+        skippedDemo: skippedDemo,
+        skippedSim: skippedSim,
+        skippedZero: skippedZero
+      };
+    }
+
+    function rebuildStockPayloadFromQueue_() {
+      var merged = {};
+      var order = [];
+      var printedDate = '';
+      var skip = { demo: 0, sim: 0, zero: 0 };
+      STATE.stockQueue.forEach(function(entry) {
+        if (entry.printedDate) printedDate = entry.printedDate;
+        skip.demo += entry.skippedDemo; skip.sim += entry.skippedSim; skip.zero += entry.skippedZero;
+        entry.items.forEach(function(it) {
+          // รหัสสินค้าเดียวกันข้ามไฟล์ = ไฟล์หลังสุดชนะ ไม่บวกซ้ำ
+          var key = it.itemCode + '|' + normalizeBrandDisplay_(it.brand);
+          if (!merged[key]) order.push(key);
+          merged[key] = it;
+        });
+      });
+      var items = order.map(function(k) { return merged[k]; });
+      STATE.parsedStockPayload = items.length ? { printedDate: printedDate, items: items } : null;
+      return { payload: STATE.parsedStockPayload, skip: skip };
+    }
+
+    function renderStockPreview_() {
+      var built = rebuildStockPayloadFromQueue_();
+      var payload = built.payload;
+      if (!payload) {
+        document.getElementById('stockPreviewSection').classList.add('hidden');
+        return;
+      }
+      var totalUnits = payload.items.reduce(function(a, it) { return a + it.qty; }, 0);
+      var brandSet = {};
+      payload.items.forEach(function(it) { brandSet[it.brand] = true; });
+      setStockStep(2);
+      document.getElementById('stockSummaryText').textContent =
+        payload.items.length + ' รายการ / รวม ' + totalUnits + ' เครื่อง จาก ' + Object.keys(brandSet).length + ' แบรนด์' +
+        (payload.printedDate ? (' • ข้อมูล ณ ' + payload.printedDate) : '') + ' • ไฟล์ ' + STATE.stockQueue.length + ' ไฟล์';
+      document.getElementById('stockSkippedText').textContent =
+        'ตัดออกอัตโนมัติ: DEMO ' + built.skip.demo + ' รายการ • SIM ' + built.skip.sim + ' รายการ • สต็อก 0 จำนวน ' + built.skip.zero + ' รายการ';
+      document.getElementById('stockPreviewSection').classList.remove('hidden');
+      renderInChunks_(document.getElementById('stockPreviewBody'), payload.items, function(it) {
+        return '<tr>' +
+          '<td class="p-2 font-bold text-slate-700">' + escapeHtml(it.brand) + '</td>' +
+          '<td class="p-2 font-semibold text-slate-900">' + escapeHtml(it.modelName) + '</td>' +
+          '<td class="p-2 font-num text-slate-700">' + escapeHtml(it.capacity || '-') + '</td>' +
+          '<td class="p-2 text-slate-700">' + escapeHtml(it.color) + '</td>' +
+          '<td class="p-2 text-right font-bold font-num text-emerald-700">' + Number(it.qty || 0) + '</td>' +
+        '</tr>';
+      }, 'stockPreview', 60);
+    }
+
+    var STOCK_PARSING_ = false;
     async function handleStockPdfSelect(e) {
-      var file = e.target.files && e.target.files[0];
-      if (!file) return;
-      if (!/\.pdf$/i.test(file.name) && file.type && file.type.indexOf('pdf') === -1) {
-        showToast('กรุณาเลือกไฟล์นามสกุล .pdf (รายงาน PSINRP11)');
+      var files = Array.prototype.slice.call((e.target.files) || []);
+      if (!files.length) return;
+      if (STOCK_PARSING_) {
+        showToast('กำลังอ่านไฟล์ก่อนหน้า กรุณารอสักครู่');
         e.target.value = '';
         return;
       }
@@ -3188,167 +3774,45 @@
         return;
       }
 
-      document.getElementById('stockSelectedFileName').textContent = 'กำลังอ่านไฟล์: ' + file.name + '...';
-
+      STOCK_PARSING_ = true;
+      var okCount = 0;
+      var errors = [];
       try {
-        var arrayBuf = await readFileAsArrayBuffer_(file);
-        var pdf;
-        try {
-          pdf = await pdfjsLib.getDocument({ data: arrayBuf.slice(0) }).promise;
-        } catch (workerErr) {
-          pdf = await pdfjsLib.getDocument({ data: arrayBuf.slice(0), disableWorker: true }).promise;
-        }
-        var printedDate = '';
-        var rawRows = [];
-
-        for (var pNum = 1; pNum <= pdf.numPages; pNum++) {
-          var page = await pdf.getPage(pNum);
-          var textContent = await page.getTextContent();
-          var items = textContent.items || [];
-
-          var lines = [];
-          for (var i = 0; i < items.length; i++) {
-            var it = items[i];
-            var str = String(it.str || '').trim();
-            if (!str) continue;
-            var x = it.transform ? it.transform[4] : 0;
-            var y = it.transform ? it.transform[5] : 0;
-
-            var matchedLine = null;
-            for (var li = 0; li < lines.length; li++) {
-              if (Math.abs(lines[li].y - y) <= 3.5) {
-                matchedLine = lines[li];
-                break;
-              }
-            }
-            if (!matchedLine) {
-              matchedLine = { y: y, tokens: [] };
-              lines.push(matchedLine);
-            }
-            matchedLine.tokens.push({ x: x, str: str });
+        for (var i = 0; i < files.length; i++) {
+          var file = files[i];
+          if (!/\.pdf$/i.test(file.name) && !(file.type && file.type.indexOf('pdf') !== -1)) {
+            errors.push(file.name + ' (ไม่ใช่ไฟล์ .pdf)');
+            continue;
           }
-
-          lines.sort(function(a, b) { return b.y - a.y; });
-
-          var headerFound = false;
-          for (var l = 0; l < lines.length; l++) {
-            var toks = lines[l].tokens.sort(function(a, b) { return a.x - b.x; });
-            var lineText = toks.map(function(t) { return t.str; }).join(' ');
-
-            if (!printedDate) {
-              var pm = lineText.match(/Printed\s*Date\s*:\s*([0-9]{1,2}\/[0-9]{1,2}\/[0-9]{2,4}(?:\s+[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)?)/i);
-              if (pm) printedDate = pm[1].trim();
-            }
-
-            if (lineText.indexOf('Item Code') !== -1 && lineText.indexOf('Description') !== -1) {
-              headerFound = true;
+          if (file.size > 25 * 1024 * 1024) {
+            errors.push(file.name + ' (ไฟล์ใหญ่เกิน 25MB)');
+            continue;
+          }
+          document.getElementById('stockSelectedFileName').textContent = 'กำลังอ่านไฟล์ ' + (i + 1) + '/' + files.length + ': ' + file.name + '...';
+          try {
+            var entry = await parseStockPdfFile_(file);
+            if (!entry.items.length) {
+              errors.push(file.name + ' (ไม่พบรายการสต็อก ตรวจสอบว่าเป็นรายงาน PSINRP11)');
               continue;
             }
-            if (lineText.indexOf('Grand Total') !== -1) continue;
-
-            var colCode = [];
-            var colDesc = [];
-            var colUom = [];
-            var colQty = [];
-
-            for (var ti = 0; ti < toks.length; ti++) {
-              var tk = toks[ti];
-              if (tk.x < 90) colCode.push(tk.str);
-              else if (tk.x >= 90 && tk.x < 365) colDesc.push(tk.str);
-              else if (tk.x >= 365 && tk.x < 425) colUom.push(tk.str);
-              else if (tk.x >= 720) colQty.push(tk.str);
-            }
-
-            var itemCode = colCode.join('').replace(/\s+/g, '');
-            var descPart = colDesc.join(' ').trim();
-            var uom = colUom.join(' ').trim();
-            var qtyStr = colQty.join('').replace(/,/g, '').trim();
-
-            if (/^\d{10,}$/.test(itemCode)) {
-              rawRows.push({
-                itemCode: itemCode,
-                rawDescription: descPart,
-                uom: uom,
-                qty: Number(qtyStr)
-              });
-            } else if (headerFound && !itemCode && !uom && !qtyStr && descPart && rawRows.length > 0) {
-              rawRows[rawRows.length - 1].rawDescription = (rawRows[rawRows.length - 1].rawDescription + ' ' + descPart).trim();
-            }
+            STATE.stockQueue = STATE.stockQueue.filter(function(q) { return q.fileName !== entry.fileName; });
+            STATE.stockQueue.push(entry);
+            okCount++;
+          } catch (err) {
+            errors.push(file.name + ' (' + (err.message || err) + ')');
           }
         }
-
-        var keptItems = [];
-        var skippedDemo = 0;
-        var skippedSim = 0;
-        var skippedZero = 0;
-        var totalUnits = 0;
-
-        for (var r = 0; r < rawRows.length; r++) {
-          var row = rawRows[r];
-          var dTxt = row.rawDescription || '';
-
-          if (/\bDEMO\b/i.test(dTxt) || /^DEMO/i.test(dTxt)) {
-            skippedDemo++;
-            continue;
-          }
-          if (row.uom === 'ใบ' || /^SIM\b/i.test(dTxt)) {
-            skippedSim++;
-            continue;
-          }
-          if (isNaN(row.qty) || row.qty <= 0) {
-            skippedZero++;
-            continue;
-          }
-
-          var parsed = parseStockDescription_(dTxt);
-          totalUnits += row.qty;
-          keptItems.push({
-            itemCode: row.itemCode,
-            brand: parsed.brand,
-            modelName: parsed.modelName,
-            capacity: parsed.capacity,
-            color: parsed.color,
-            qty: row.qty,
-            uom: row.uom,
-            rawDescription: dTxt
-          });
-        }
-
-        if (!keptItems.length) {
-          document.getElementById('stockSelectedFileName').textContent = 'ไม่พบรายการสต็อกเครื่องปกติในไฟล์: ' + file.name;
-          showToast('ไม่พบรายการสต็อกในไฟล์ PDF กรุณาตรวจสอบว่าเป็นรายงาน PSINRP11');
-          return;
-        }
-
-        document.getElementById('stockSelectedFileName').textContent = 'ไฟล์ที่เลือก: ' + file.name + (printedDate ? (' (พิมพ์เมื่อ ' + printedDate + ')') : '');
-        STATE.parsedStockPayload = {
-          printedDate: printedDate,
-          items: keptItems
-        };
-        setStockStep(2);
-
-        document.getElementById('stockSummaryText').textContent =
-          keptItems.length + ' รายการ / รวม ' + totalUnits + ' เครื่อง' + (printedDate ? (' • ข้อมูล ณ ' + printedDate) : '');
-        document.getElementById('stockSkippedText').textContent =
-          'ตัดออกอัตโนมัติ: DEMO ' + skippedDemo + ' รายการ • SIM ' + skippedSim + ' รายการ • สต็อก 0 จำนวน ' + skippedZero + ' รายการ';
-        document.getElementById('stockPreviewSection').classList.remove('hidden');
-
-        var bodyEl = document.getElementById('stockPreviewBody');
-        bodyEl.innerHTML = keptItems.map(function(it) {
-          return '<tr>' +
-            '<td class="p-2 font-bold text-slate-700">' + escapeHtml(it.brand) + '</td>' +
-            '<td class="p-2 font-semibold text-slate-900">' + escapeHtml(it.modelName) + '</td>' +
-            '<td class="p-2 font-num text-slate-700">' + escapeHtml(it.capacity || '-') + '</td>' +
-            '<td class="p-2 text-slate-700">' + escapeHtml(it.color) + '</td>' +
-            '<td class="p-2 text-right font-bold font-num text-emerald-700">' + it.qty + '</td>' +
-          '</tr>';
-        }).join('');
-      } catch (err) {
-        document.getElementById('stockSelectedFileName').textContent = 'อ่านไฟล์ไม่สำเร็จ: ' + file.name;
-        showToast('อ่านไฟล์ PDF สต็อกไม่สำเร็จ: ' + (err.message || err));
       } finally {
-        if (e && e.target) e.target.value = '';
+        STOCK_PARSING_ = false;
+        e.target.value = '';
       }
+
+      document.getElementById('stockSelectedFileName').textContent = STATE.stockQueue.length
+        ? ('ไฟล์ในคิว: ' + STATE.stockQueue.map(function(q) { return q.fileName; }).join(', '))
+        : 'ระบบจะตัดรายการ DEMO, SIM และยอด 0 ออกให้อัตโนมัติ และจับคู่กับใบราคาให้อัตโนมัติ';
+      renderStockPreview_();
+      if (errors.length) showToast('อ่านไม่สำเร็จ: ' + errors.join(' | '));
+      else if (okCount > 1) showToast('เพิ่ม ' + okCount + ' ไฟล์เข้าคิวและรวมข้อมูลแล้ว');
     }
 
     function confirmStockUpload() {
@@ -3367,7 +3831,14 @@
           return;
         }
         setStockStep(3);
+        STATE.stockQueue = [];
+        STATE.parsedStockPayload = null;
+        document.getElementById('stockPreviewSection').classList.add('hidden');
+        document.getElementById('stockSelectedFileName').textContent = 'บันทึกสำเร็จ — เลือกไฟล์ถัดไปได้เลย (แบรนด์อื่นจะไม่ถูกแตะ)';
         var extraMsg = '';
+        if (res.mergedBrands && res.mergedBrands.length) {
+          extraMsg += ' | แบรนด์ที่อัปเดต: ' + res.mergedBrands.join(', ');
+        }
         if (res.newBrands && res.newBrands.length) {
           extraMsg += ' | แบรนด์ใหม่: ' + res.newBrands.join(', ');
         }
@@ -3434,13 +3905,16 @@
       if (countEl) countEl.textContent = 'แสดง ' + filtered.length + ' รุ่น';
 
       if (!filtered.length) {
+        RENDER_JOBS_['adminImageList'] = (RENDER_JOBS_['adminImageList'] || 0) + 1;
+        window.LAST_ADMIN_IMAGE_ITEMS = [];
         listEl.innerHTML = '<div class="p-6 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl border border-slate-200">ไม่พบรายการรุ่นตามตัวกรองที่เลือก</div>';
         return;
       }
 
-      listEl.innerHTML = filtered.map(function(item, idx) {
+      window.LAST_ADMIN_IMAGE_ITEMS = filtered;
+      renderInChunks_(listEl, filtered, function(item, idx) {
         var thumb = item.imageUrl
-          ? '<img src="' + escapeHtml(item.imageUrl) + '" referrerpolicy="no-referrer" class="w-12 h-12 rounded-xl object-contain border border-slate-200 bg-white p-1 shrink-0">'
+          ? '<img src="' + escapeHtml(safeImageUrl_(item.imageUrl)) + '" referrerpolicy="no-referrer" class="w-12 h-12 rounded-xl object-contain border border-slate-200 bg-white p-1 shrink-0">'
           : '<div class="w-12 h-12 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[10px] text-slate-400 shrink-0">ไม่มีรูป</div>';
 
         return '<div class="p-3 rounded-2xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">' +
@@ -3452,13 +3926,13 @@
             '</div>' +
           '</div>' +
           '<div class="flex items-center gap-1.5 shrink-0">' +
-            '<input type="file" id="rowImgFile_' + idx + '" accept="image/*" class="sr-only" onchange="handleRowModelImageFile(event, \'' + escapeHtml(item.brand) + '\', \'' + escapeHtml(item.modelDesc) + '\')">' +
+            '<input type="file" id="rowImgFile_' + idx + '" accept="image/*" class="sr-only" data-action-change="rowImageFile" data-idx="' + idx + '">' +
             '<label for="rowImgFile_' + idx + '" class="inline-flex items-center justify-center h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap">อัปโหลดรูป</label>' +
             '<input type="url" id="rowImgUrl_' + idx + '" value="' + escapeHtml(item.imageUrl || '') + '" placeholder="วางลิงก์รูป..." class="w-36 sm:w-48 h-9 px-2.5 rounded-xl border border-slate-300 text-xs">' +
-            '<button type="button" onclick="saveRowModelImage(\'' + escapeHtml(item.brand) + '\', \'' + escapeHtml(item.modelDesc) + '\', \'rowImgUrl_' + idx + '\')" class="h-9 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer whitespace-nowrap">บันทึก</button>' +
+            '<button type="button" data-action="saveRowImage" data-idx="' + idx + '" class="h-9 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer whitespace-nowrap">บันทึก</button>' +
           '</div>' +
         '</div>';
-      }).join('');
+      }, 'adminImageList', 30);
     }
 
     function handleNewModelImageFile(e) {
