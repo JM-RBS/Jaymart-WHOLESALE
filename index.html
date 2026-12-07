@@ -36,13 +36,8 @@
     .font-num { font-family: 'Plus Jakarta Sans', 'Sarabun', sans-serif; font-variant-numeric: tabular-nums; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    .product-card { transition: transform 180ms ease, box-shadow 180ms ease; }
-    .product-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.12); }
-    .expired-card { filter: grayscale(100%); background-color: #F1F5F9 !important; opacity: 0.88; }
     .btn-press { transition: transform 120ms ease, background-color 150ms ease; }
     .btn-press:active { transform: scale(0.97); }
-    @keyframes pulseSoft { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-    .skeleton { animation: pulseSoft 1.5s ease-in-out infinite; background-color: #E2E8F0; }
     @keyframes marqueeSlide {
       0% { transform: translateX(0%); }
       50% { transform: translateX(-18%); }
@@ -62,8 +57,6 @@
     #lineLoginGate, #dealerRegistrationView, #dealerPendingView, #emptyState {
       border-radius: 28px !important; box-shadow: var(--shadow-soft) !important; border-color: #ECECEF !important;
     }
-    #catalogFilterBar { background: transparent; }
-    #catalogFilterBar > div:first-child { }
     header.sticky { box-shadow: 0 1px 0 rgba(15,23,42,.04), 0 8px 24px -16px rgba(15,23,42,.18); }
     #stalePriceAlert { border-radius: 18px; box-shadow: var(--shadow-soft); }
 
@@ -121,7 +114,6 @@
     #productGrid, #loadingGrid { gap: 12px; }
     @media (min-width: 640px) { #productGrid, #loadingGrid { gap: 16px; } }
     @media (max-width: 380px) { #productGrid, #loadingGrid { grid-template-columns: 1fr !important; } }
-    #productGrid button, #productGrid label { min-height: 36px; }
 
     /* Skeleton shimmer (transform เท่านั้น) */
     .skeleton-card { position: relative; overflow: hidden; border-radius: 20px; background: #fff; border: 1px solid #ECECEF; box-shadow: var(--shadow-soft); }
@@ -167,11 +159,7 @@
       .min-h-\[100dvh\] { min-height: calc(var(--app-vh, 1vh) * 100) !important; }
       .max-h-\[90dvh\] { max-height: calc(var(--app-vh, 1vh) * 90) !important; }
       .h-\[92dvh\] { height: calc(var(--app-vh, 1vh) * 92) !important; }
-    }
-    @supports not (height: 100dvh) {
-      @media (min-width: 640px) {
-        .sm\:h-\[85dvh\] { height: calc(var(--app-vh, 1vh) * 85) !important; }
-      }
+      @media (min-width: 640px) { .sm\:h-\[85dvh\] { height: calc(var(--app-vh, 1vh) * 85) !important; } }
     }
   </style>
 </head>
@@ -911,8 +899,6 @@
 
     var UA = navigator.userAgent || '';
     var IS_LINE_WEBVIEW = /\bLine\//i.test(UA);
-    var IS_IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    var IS_ANDROID = /Android/i.test(UA);
 
     // ================= GENERIC HELPERS (debounce / chunk render / event delegation) =================
     function debounce_(fn, wait) {
@@ -1073,11 +1059,7 @@
           btn.disabled = false;
           btn.innerHTML = originalBtnHtml; // คืนค่า markup คงที่ของปุ่มเอง (ไม่มีข้อมูลผู้ใช้)
         }
-        var errBox = document.getElementById('lineAuthErrorBox');
-        if (errBox && msg) {
-          errBox.textContent = msg;
-          errBox.classList.remove('hidden');
-        }
+        if (msg) showAuthError_(msg);
       }
 
       // Channel ID และ state (กัน CSRF) ออกโดย Server — ไม่ hardcode ในหน้าเว็บ
@@ -1156,11 +1138,7 @@
       closeModal('pdfModal');
       setDocDateText('กรุณายืนยันตัวตน');
       applyDealerGateUI();
-      var errBox = document.getElementById('lineAuthErrorBox');
-      if (errBox && msg) {
-        errBox.textContent = msg;
-        errBox.classList.remove('hidden');
-      }
+      if (msg) showAuthError_(msg);
     }
 
     function switchLineAccount() {
@@ -1265,6 +1243,43 @@
       }
     }
 
+    // เรียก API + จัดการ error/ปุ่มโหลดที่เดียว
+    // o: { ms, btn(id), busy, idle, fail, onFail(res), after(), ok(res) }
+    function apiAction_(action, payload, o) {
+      var btn = o.btn ? document.getElementById(o.btn) : null;
+      if (btn) {
+        btn.disabled = true;
+        if (o.busy) btn.textContent = o.busy;
+      }
+      function restore() {
+        if (btn) {
+          btn.disabled = false;
+          if (o.idle) btn.textContent = o.idle;
+        }
+        if (o.after) o.after();
+      }
+      return callBackendApi(action, payload, o.ms).then(function(res) {
+        restore();
+        if (!res || !res.ok) {
+          if (o.onFail) o.onFail(res);
+          if (!res || !res.authError) showToast((res && res.error) || o.fail || 'ดำเนินการไม่สำเร็จ');
+          return;
+        }
+        o.ok(res);
+      }).catch(function(err) {
+        restore();
+        showToast('เกิดข้อผิดพลาด: ' + (err.message || err));
+      });
+    }
+
+    function uploadSummary_(res) {
+      var msg = '';
+      if (res.mergedBrands && res.mergedBrands.length) msg += ' | แบรนด์ที่อัปเดต: ' + res.mergedBrands.join(', ');
+      if (res.newBrands && res.newBrands.length) msg += ' | แบรนด์ใหม่: ' + res.newBrands.join(', ');
+      if (res.missingImagesSummary && res.missingImagesSummary.totalMissing > 0) msg += ' | ยังไม่มีรูป ' + res.missingImagesSummary.totalMissing + ' รุ่น';
+      return msg;
+    }
+
     function getOAuthRedirectUri() {
       var loc = window.location;
       return loc.origin + loc.pathname;
@@ -1345,11 +1360,7 @@
         callBackendApi('exchangeLineAuthCode', { code: code, redirectUri: cleanUrl, state: stateParam })
           .then(function(res) {
             if (!res || !res.ok || !res.lineUser || !res.sessionToken) {
-              var errBox = document.getElementById('lineAuthErrorBox');
-              if (errBox) {
-                errBox.textContent = 'ยืนยันตัวตน LINE ไม่สำเร็จ: ' + ((res && res.error) ? res.error : 'กรุณาลองใหม่อีกครั้ง');
-                errBox.classList.remove('hidden');
-              }
+              showAuthError_('ยืนยันตัวตน LINE ไม่สำเร็จ: ' + ((res && res.error) || 'กรุณาลองใหม่อีกครั้ง'));
               setDocDateText('ยืนยันตัวตนไม่สำเร็จ');
               return;
             }
@@ -1363,11 +1374,7 @@
             }
           })
           .catch(function(err) {
-            var errBox = document.getElementById('lineAuthErrorBox');
-            if (errBox) {
-              errBox.textContent = 'เชื่อมต่อผิดพลาด: ' + (err.message || err);
-              errBox.classList.remove('hidden');
-            }
+            showAuthError_('เชื่อมต่อผิดพลาด: ' + (err.message || err));
             setDocDateText('เชื่อมต่อผิดพลาด');
           });
         return;
@@ -1818,20 +1825,11 @@
         return;
       }
 
-      var btn = document.getElementById('btnVerifyAm');
-      btn.disabled = true;
-      btn.textContent = 'กำลังค้นหา...';
-
-      callBackendApi('lookupAmEmployee', { employeeId: empId }, 15000)
-        .then(function(res) {
-          btn.disabled = false;
-          btn.textContent = 'ตรวจสอบชื่อ';
-          if (!res || !res.ok) {
-            resetAmVerified();
-            if (!res || !res.authError) showToast((res && res.error) ? res.error : 'ไม่พบรหัสพนักงานนี้ในระบบ');
-            return;
-          }
-
+      apiAction_('lookupAmEmployee', { employeeId: empId }, {
+        ms: 15000, btn: 'btnVerifyAm', busy: 'กำลังค้นหา...', idle: 'ตรวจสอบชื่อ',
+        fail: 'ไม่พบรหัสพนักงานนี้ในระบบ',
+        onFail: resetAmVerified,
+        ok: function(res) {
           VERIFIED_AM_DATA = res;
           var card = document.getElementById('amVerifiedCard');
           var nameEl = document.getElementById('amVerifiedName');
@@ -1847,12 +1845,8 @@
             }
           }
           if (card) card.classList.remove('hidden');
-        })
-        .catch(function(err) {
-          btn.disabled = false;
-          btn.textContent = 'ตรวจสอบชื่อ';
-          showToast('เกิดข้อผิดพลาด: ' + (err.message || err));
-        });
+        }
+      });
     }
 
     function recheckDealerStatus() {
@@ -2200,18 +2194,11 @@
         if (roleType === 'พนักงานร้าน') payload.staffConsent = true;
       }
 
-      var btn = document.getElementById('btnSubmitDealerReg');
-      btn.disabled = true;
-      btn.textContent = 'กำลังบันทึกข้อมูล...';
-
-      callBackendApi('registerDealerRequest', payload)
-        .then(function(res) {
-          btn.disabled = false;
-          btn.textContent = isAm ? 'ยืนยันลงทะเบียน AM' : 'ส่งข้อมูลลงทะเบียนขออนุมัติ';
-          if (!res || !res.ok) {
-            if (!res || !res.authError) showToast((res && res.error) ? res.error : 'ส่งข้อมูลไม่สำเร็จ');
-            return;
-          }
+      apiAction_('registerDealerRequest', payload, {
+        btn: 'btnSubmitDealerReg', busy: 'กำลังบันทึกข้อมูล...',
+        idle: isAm ? 'ยืนยันลงทะเบียน AM' : 'ส่งข้อมูลลงทะเบียนขออนุมัติ',
+        fail: 'ส่งข้อมูลไม่สำเร็จ',
+        ok: function(res) {
           STATE.dealerStatus = res.status || 'Pending';
           STATE.dealerInfo = res.dealer || {
             lineUserId: STATE.lineUser.userId,
@@ -2237,12 +2224,8 @@
           setDocDateText('รออนุมัติสิทธิ์');
           applyDealerGateUI();
           showToast(res.isDeviceSwitch ? 'ส่งคำขอเปลี่ยนเครื่องเข้าคิวรออนุมัติเรียบร้อยแล้ว' : 'ส่งข้อมูลลงทะเบียนเรียบร้อย กรุณารอแอดมินอนุมัติ');
-        })
-        .catch(function(err) {
-          btn.disabled = false;
-          btn.textContent = isAm ? 'ยืนยันลงทะเบียน AM' : 'ส่งข้อมูลลงทะเบียนขออนุมัติ';
-          showToast('เกิดข้อผิดพลาด: ' + (err.message || err));
-        });
+        }
+      });
     }
 
     function normalizeBrandDisplay_(brand) {
@@ -2571,30 +2554,19 @@
     function submitModelOverride(e) {
       if (e) e.preventDefault();
       if (!EDITING_MODEL) return;
-      var btn = document.getElementById('btnSaveOverride');
-      btn.disabled = true;
-      btn.textContent = 'กำลังบันทึก...';
-
-      callBackendApi('saveModelOverride', {
+      apiAction_('saveModelOverride', {
         brand: EDITING_MODEL.brand,
         modelKey: EDITING_MODEL.modelKey,
         wholesale: document.getElementById('editModelWholesale').value,
         rrp: document.getElementById('editModelRrp').value,
         note: document.getElementById('editModelNote').value
-      }).then(function(res) {
-        btn.disabled = false;
-        btn.textContent = 'บันทึก';
-        if (!res || !res.ok) {
-          if (!res || !res.authError) showToast((res && res.error) || 'บันทึกข้อมูลไม่สำเร็จ');
-          return;
+      }, {
+        btn: 'btnSaveOverride', busy: 'กำลังบันทึก...', idle: 'บันทึก', fail: 'บันทึกข้อมูลไม่สำเร็จ',
+        ok: function() {
+          closeModal('editModelModal');
+          showToast('บันทึกราคาและรายละเอียดเรียบร้อยแล้ว');
+          loadCatalogData(true);
         }
-        closeModal('editModelModal');
-        showToast('บันทึกราคาและรายละเอียดเรียบร้อยแล้ว');
-        loadCatalogData(true);
-      }).catch(function(err) {
-        btn.disabled = false;
-        btn.textContent = 'บันทึก';
-        showToast('เกิดข้อผิดพลาด: ' + (err.message || err));
       });
     }
 
@@ -2793,6 +2765,35 @@
       }
     }
 
+    function selectedPdfBrands_() {
+      var brands = Array.from(document.querySelectorAll('input[name="pdfBrandCheck"]:checked')).map(function(cb) { return cb.value; });
+      if (!brands.length) {
+        showToast('กรุณาเลือกอย่างน้อย 1 แบรนด์');
+        return null;
+      }
+      return brands;
+    }
+
+    async function newPdfDoc_() {
+      var fontBase64 = await loadThaiFontBase64();
+      var doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      doc.addFileToVFS('Sarabun-Regular.ttf', fontBase64);
+      doc.addFont('Sarabun-Regular.ttf', 'Sarabun', 'normal');
+      doc.setFont('Sarabun', 'normal');
+      return doc;
+    }
+
+    function pdfBrandHeader_(doc, fillRgb, title, subtitle, subSize) {
+      doc.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
+      doc.rect(14, 12, 182, 14, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(13);
+      doc.text(title, 18, 21);
+      doc.setTextColor(71, 85, 105);
+      doc.setFontSize(subSize);
+      doc.text(subtitle, 14, 32);
+    }
+
     async function generatePdfDocument() {
       if (STATE.pdfMode === 'stock') {
         await generateStockPdf();
@@ -2804,13 +2805,8 @@
     }
 
     async function generatePricePdf() {
-      var selectedBrands = Array.from(document.querySelectorAll('input[name="pdfBrandCheck"]:checked')).map(function(cb) {
-        return cb.value;
-      });
-      if (!selectedBrands.length) {
-        showToast('กรุณาเลือกอย่างน้อย 1 แบรนด์');
-        return;
-      }
+      var selectedBrands = selectedPdfBrands_();
+      if (!selectedBrands) return;
 
       var hideInactive = document.getElementById('pdfHideInactive').checked;
       var btn = document.getElementById('generatePdfBtn');
@@ -2818,13 +2814,7 @@
       btn.textContent = 'กำลังสร้างไฟล์ PDF...';
 
       try {
-        var fontBase64 = await loadThaiFontBase64();
-        var jsPDF = window.jspdf.jsPDF;
-        var doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-
-        doc.addFileToVFS('Sarabun-Regular.ttf', fontBase64);
-        doc.addFont('Sarabun-Regular.ttf', 'Sarabun', 'normal');
-        doc.setFont('Sarabun', 'normal');
+        var doc = await newPdfDoc_();
 
         var pageAdded = false;
 
@@ -2840,15 +2830,8 @@
           pageAdded = true;
 
           var theme = getBrandTheme(brand);
-          doc.setFillColor(200, 16, 46);
-          doc.rect(14, 12, 182, 14, 'F');
-          doc.setTextColor(255, 255, 255);
-          doc.setFontSize(13);
-          doc.text('JAYMART WHOLESALE — ' + brand.toUpperCase(), 18, 21);
-
-          doc.setTextColor(71, 85, 105);
-          doc.setFontSize(9.5);
-          doc.text('อัปเดต: ' + (STATE.docDate || '-') + '   |   ' + STATE.warningText, 14, 32);
+          pdfBrandHeader_(doc, [200, 16, 46], 'JAYMART WHOLESALE — ' + brand.toUpperCase(),
+            'อัปเดต: ' + (STATE.docDate || '-') + '   |   ' + STATE.warningText, 9.5);
 
           var rows = items.map(function(item, idx) {
             var promo = getPromoInfo(item.period);
@@ -2905,13 +2888,8 @@
     }
 
     async function generateStockPdf() {
-      var selectedBrands = Array.from(document.querySelectorAll('input[name="pdfBrandCheck"]:checked')).map(function(cb) {
-        return cb.value;
-      });
-      if (!selectedBrands.length) {
-        showToast('กรุณาเลือกอย่างน้อย 1 แบรนด์');
-        return;
-      }
+      var selectedBrands = selectedPdfBrands_();
+      if (!selectedBrands) return;
 
       var onlyWholesale = document.getElementById('pdfStockOnlyWholesale').checked;
       var btn = document.getElementById('generatePdfBtn');
@@ -2919,13 +2897,7 @@
       btn.textContent = 'กำลังสร้างไฟล์ PDF สต็อก...';
 
       try {
-        var fontBase64 = await loadThaiFontBase64();
-        var jsPDF = window.jspdf.jsPDF;
-        var doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-
-        doc.addFileToVFS('Sarabun-Regular.ttf', fontBase64);
-        doc.addFont('Sarabun-Regular.ttf', 'Sarabun', 'normal');
-        doc.setFont('Sarabun', 'normal');
+        var doc = await newPdfDoc_();
 
         var pageAdded = false;
         var stockDateStr = STATE.stockPrintedDate || STATE.stockUploadedDate || '-';
@@ -2944,15 +2916,8 @@
           var brandTotal = items.reduce(function(acc, it) { return acc + (it.totalQty || 0); }, 0);
           var theme = getBrandTheme(brand);
 
-          doc.setFillColor(theme.rgb[0], theme.rgb[1], theme.rgb[2]);
-          doc.rect(14, 12, 182, 14, 'F');
-          doc.setTextColor(255, 255, 255);
-          doc.setFontSize(13);
-          doc.text('JAYMART STOCK READY — ' + brand.toUpperCase(), 18, 21);
-
-          doc.setTextColor(71, 85, 105);
-          doc.setFontSize(9.5);
-          doc.text('ข้อมูลสต็อก ณ ' + stockDateStr + '   |   รวม ' + items.length + ' รุ่น / ' + brandTotal + ' เครื่อง', 14, 32);
+          pdfBrandHeader_(doc, theme.rgb, 'JAYMART STOCK READY — ' + brand.toUpperCase(),
+            'ข้อมูลสต็อก ณ ' + stockDateStr + '   |   รวม ' + items.length + ' รุ่น / ' + brandTotal + ' เครื่อง', 9.5);
 
           var rows = [];
           var rowGroupParity = [];
@@ -3013,13 +2978,8 @@
     }
 
     async function generateCombinedPriceStockPdf() {
-      var selectedBrands = Array.from(document.querySelectorAll('input[name="pdfBrandCheck"]:checked')).map(function(cb) {
-        return cb.value;
-      });
-      if (!selectedBrands.length) {
-        showToast('กรุณาเลือกอย่างน้อย 1 แบรนด์');
-        return;
-      }
+      var selectedBrands = selectedPdfBrands_();
+      if (!selectedBrands) return;
 
       var hideInactive = document.getElementById('pdfHideInactive').checked;
       var btn = document.getElementById('generatePdfBtn');
@@ -3027,13 +2987,7 @@
       btn.textContent = 'กำลังสร้างไฟล์ PDF ราคาส่ง + สต็อก...';
 
       try {
-        var fontBase64 = await loadThaiFontBase64();
-        var jsPDF = window.jspdf.jsPDF;
-        var doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-
-        doc.addFileToVFS('Sarabun-Regular.ttf', fontBase64);
-        doc.addFont('Sarabun-Regular.ttf', 'Sarabun', 'normal');
-        doc.setFont('Sarabun', 'normal');
+        var doc = await newPdfDoc_();
 
         var pageAdded = false;
         var combinedAll = getCombinedCatalogItems_();
@@ -3051,15 +3005,8 @@
           pageAdded = true;
 
           var theme = getBrandTheme(brand);
-          doc.setFillColor(theme.rgb[0], theme.rgb[1], theme.rgb[2]);
-          doc.rect(14, 12, 182, 14, 'F');
-          doc.setTextColor(255, 255, 255);
-          doc.setFontSize(13);
-          doc.text('JAYMART WHOLESALE & STOCK — ' + brand.toUpperCase(), 18, 21);
-
-          doc.setTextColor(71, 85, 105);
-          doc.setFontSize(9);
-          doc.text('ชุดราคา: ' + (STATE.docDate || '-') + '   |   สต็อก ณ ' + stockDateStr, 14, 32);
+          pdfBrandHeader_(doc, theme.rgb, 'JAYMART WHOLESALE & STOCK — ' + brand.toUpperCase(),
+            'ชุดราคา: ' + (STATE.docDate || '-') + '   |   สต็อก ณ ' + stockDateStr, 9);
 
           var rows = [];
           var rowGroupParity = [];
@@ -3318,61 +3265,44 @@
         return;
       }
       var note = (document.getElementById('rejectModalNote').value || '').trim();
-      var btn = document.getElementById('btnConfirmRejectDealer');
-      btn.disabled = true;
-      btn.textContent = 'กำลังบันทึก...';
-
-      callBackendApi('updateDealerStatus', {
+      apiAction_('updateDealerStatus', {
         lineUserId: REJECTING_DEALER.lineUserId,
         newStatus: 'Rejected',
         rejectFields: selectedFields,
         rejectNote: note
-      }).then(function(res) {
-        btn.disabled = false;
-        btn.textContent = 'ยืนยันไม่อนุมัติ & แจ้งเตือน';
-        if (!res || !res.ok) {
-          if (!res || !res.authError) showToast((res && res.error) || 'อัปเดตสถานะไม่สำเร็จ');
-          return;
+      }, {
+        btn: 'btnConfirmRejectDealer', busy: 'กำลังบันทึก...', idle: 'ยืนยันไม่อนุมัติ & แจ้งเตือน', fail: 'อัปเดตสถานะไม่สำเร็จ',
+        ok: function() {
+          closeModal('rejectReasonModal');
+          showToast('แจ้งเตือนผู้ลงทะเบียนให้แก้ไขข้อมูลเรียบร้อยแล้ว');
+          loadAdminDealers();
         }
-        closeModal('rejectReasonModal');
-        showToast(selectedFields.length ? 'แจ้งเตือนผู้ลงทะเบียนให้แก้ไขข้อมูลเรียบร้อยแล้ว' : 'อัปเดตสถานะไม่อนุมัติเรียบร้อยแล้ว');
-        loadAdminDealers();
-      }).catch(function(err) {
-        btn.disabled = false;
-        btn.textContent = 'ยืนยันไม่อนุมัติ & แจ้งเตือน';
-        showToast('เกิดข้อผิดพลาด: ' + (err.message || err));
       });
     }
 
     function changeDealerStatus(lineUserId, newStatus) {
       showToast('กำลังบันทึกสถานะ...');
-      callBackendApi('updateDealerStatus', {
-        lineUserId: lineUserId,
-        newStatus: newStatus
-      }).then(function(res) {
-        if (!res || !res.ok) {
-          if (!res || !res.authError) showToast((res && res.error) || 'อัปเดตสถานะไม่สำเร็จ');
-          return;
+      apiAction_('updateDealerStatus', { lineUserId: lineUserId, newStatus: newStatus }, {
+        fail: 'อัปเดตสถานะไม่สำเร็จ',
+        ok: function() {
+          showToast(newStatus === 'Approved' ? 'อนุมัติสิทธิ์เรียบร้อยแล้ว' : 'อัปเดตสถานะเรียบร้อยแล้ว');
+          loadAdminDealers();
         }
-        showToast(newStatus === 'Approved' ? 'อนุมัติสิทธิ์เรียบร้อยแล้ว' : 'อัปเดตสถานะเรียบร้อยแล้ว');
-        loadAdminDealers();
       });
     }
 
     // --- TAB 2: EXCEL UPLOAD ---
-    function setExcelStep(step) {
+    function setStep_(prefix, step) {
       [1, 2, 3].forEach(function(n) {
-        var el = document.getElementById('excelStep' + n);
+        var el = document.getElementById(prefix + 'Step' + n);
         if (!el) return;
-        if (n === step) {
-          el.className = 'flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 text-white font-bold transition';
-        } else if (n < step) {
-          el.className = 'flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-100 text-emerald-800 font-bold transition';
-        } else {
-          el.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-slate-500 font-semibold transition';
-        }
+        var tone = n === step ? 'bg-slate-900 text-white font-bold'
+          : (n < step ? 'bg-emerald-100 text-emerald-800 font-bold' : 'text-slate-500 font-semibold');
+        el.className = 'flex items-center gap-2 px-3 py-2 rounded-xl transition ' + tone;
       });
     }
+
+    function setExcelStep(step) { setStep_('excel', step); }
 
     function formatExcelDateCell_(val) {
       if (val === null || val === undefined || val === '') return '';
@@ -3596,63 +3526,29 @@
 
     function confirmExcelUpload() {
       if (!STATE.parsedExcelPayload) return;
-      var btn = document.getElementById('btnConfirmExcel');
-      btn.disabled = true;
-      btn.textContent = 'กำลังบันทึกข้อมูล...';
-
       var notifyChk = document.getElementById('excelNotifyDealersCheck');
-      var payloadToSend = {
-        docDate: STATE.parsedExcelPayload.docDate,
-        items: STATE.parsedExcelPayload.items,
-        notifyDealers: notifyChk ? notifyChk.checked : true
-      };
-      callBackendApi('updateOverviewSheet', {
-        excelPayload: payloadToSend
-      }, 45000).then(function(res) {
-        btn.disabled = false;
-        btn.textContent = 'ยืนยันอัปเดตลงแท็บ "ภาพรวม"';
-        if (!res || !res.ok) {
-          if (!res || !res.authError) showToast((res && res.error) || 'อัปเดตข้อมูลไม่สำเร็จ');
-          return;
+      apiAction_('updateOverviewSheet', {
+        excelPayload: {
+          docDate: STATE.parsedExcelPayload.docDate,
+          items: STATE.parsedExcelPayload.items,
+          notifyDealers: notifyChk ? notifyChk.checked : true
         }
-        setExcelStep(3);
-        STATE.excelQueue = [];
-        STATE.parsedExcelPayload = null;
-        document.getElementById('excelPreviewSection').classList.add('hidden');
-        document.getElementById('excelSelectedFileName').textContent = 'อัปโหลดสำเร็จ — เลือกไฟล์ถัดไปได้เลย (แบรนด์อื่นจะไม่ถูกแตะ)';
-        var extraMsg = '';
-        if (res.mergedBrands && res.mergedBrands.length) {
-          extraMsg += ' | แบรนด์ที่อัปเดต: ' + res.mergedBrands.join(', ');
+      }, {
+        ms: 45000, btn: 'btnConfirmExcel', busy: 'กำลังบันทึกข้อมูล...', idle: 'ยืนยันอัปเดตลงแท็บ "ภาพรวม"', fail: 'อัปเดตข้อมูลไม่สำเร็จ',
+        ok: function(res) {
+          setExcelStep(3);
+          STATE.excelQueue = [];
+          STATE.parsedExcelPayload = null;
+          document.getElementById('excelPreviewSection').classList.add('hidden');
+          document.getElementById('excelSelectedFileName').textContent = 'อัปโหลดสำเร็จ — เลือกไฟล์ถัดไปได้เลย (แบรนด์อื่นจะไม่ถูกแตะ)';
+          showToast('อัปเดต ' + res.count + ' รายการเรียบร้อย!' + (res.notifiedCount ? (' แจ้งเตือนดีลเลอร์ ' + res.notifiedCount + ' คนแล้ว') : '') + uploadSummary_(res));
+          loadCatalogData(true);
         }
-        if (res.newBrands && res.newBrands.length) {
-          extraMsg += ' | แบรนด์ใหม่: ' + res.newBrands.join(', ');
-        }
-        if (res.missingImagesSummary && res.missingImagesSummary.totalMissing > 0) {
-          extraMsg += ' | ยังไม่มีรูป ' + res.missingImagesSummary.totalMissing + ' รุ่น';
-        }
-        showToast('อัปเดต ' + res.count + ' รายการเรียบร้อย!' + (res.notifiedCount ? (' แจ้งเตือนดีลเลอร์ ' + res.notifiedCount + ' คนแล้ว') : '') + extraMsg);
-        loadCatalogData(true);
-      }).catch(function(err) {
-        btn.disabled = false;
-        btn.textContent = 'ยืนยันอัปเดตลงแท็บ "ภาพรวม"';
-        showToast('เกิดข้อผิดพลาด: ' + (err.message || err));
       });
     }
 
     // --- TAB 3: STOCK PDF PARSER & UPLOAD (PSINRP11) ---
-    function setStockStep(step) {
-      [1, 2, 3].forEach(function(n) {
-        var el = document.getElementById('stockStep' + n);
-        if (!el) return;
-        if (n === step) {
-          el.className = 'flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 text-white font-bold transition';
-        } else if (n < step) {
-          el.className = 'flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-100 text-emerald-800 font-bold transition';
-        } else {
-          el.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-slate-500 font-semibold transition';
-        }
-      });
-    }
+    function setStockStep(step) { setStep_('stock', step); }
 
     function detectStockBrand_(desc) {
       var s = String(desc || '').trim();
@@ -4011,40 +3907,17 @@
 
     function confirmStockUpload() {
       if (!STATE.parsedStockPayload || !STATE.parsedStockPayload.items.length) return;
-      var btn = document.getElementById('btnConfirmStock');
-      btn.disabled = true;
-      btn.textContent = 'กำลังบันทึกสต็อก...';
-
-      callBackendApi('updateStockSheet', {
-        stockPayload: STATE.parsedStockPayload
-      }, 45000).then(function(res) {
-        btn.disabled = false;
-        btn.textContent = 'ยืนยันบันทึกลงแท็บ "Stock"';
-        if (!res || !res.ok) {
-          if (!res || !res.authError) showToast((res && res.error) || 'บันทึกสต็อกไม่สำเร็จ');
-          return;
+      apiAction_('updateStockSheet', { stockPayload: STATE.parsedStockPayload }, {
+        ms: 45000, btn: 'btnConfirmStock', busy: 'กำลังบันทึกสต็อก...', idle: 'ยืนยันบันทึกลงแท็บ "Stock"', fail: 'บันทึกสต็อกไม่สำเร็จ',
+        ok: function(res) {
+          setStockStep(3);
+          STATE.stockQueue = [];
+          STATE.parsedStockPayload = null;
+          document.getElementById('stockPreviewSection').classList.add('hidden');
+          document.getElementById('stockSelectedFileName').textContent = 'บันทึกสำเร็จ — เลือกไฟล์ถัดไปได้เลย (แบรนด์อื่นจะไม่ถูกแตะ)';
+          showToast('บันทึกสต็อก ' + res.count + ' รายการ (' + res.totalUnits + ' เครื่อง) เรียบร้อยแล้ว!' + uploadSummary_(res));
+          loadCatalogData(true);
         }
-        setStockStep(3);
-        STATE.stockQueue = [];
-        STATE.parsedStockPayload = null;
-        document.getElementById('stockPreviewSection').classList.add('hidden');
-        document.getElementById('stockSelectedFileName').textContent = 'บันทึกสำเร็จ — เลือกไฟล์ถัดไปได้เลย (แบรนด์อื่นจะไม่ถูกแตะ)';
-        var extraMsg = '';
-        if (res.mergedBrands && res.mergedBrands.length) {
-          extraMsg += ' | แบรนด์ที่อัปเดต: ' + res.mergedBrands.join(', ');
-        }
-        if (res.newBrands && res.newBrands.length) {
-          extraMsg += ' | แบรนด์ใหม่: ' + res.newBrands.join(', ');
-        }
-        if (res.missingImagesSummary && res.missingImagesSummary.totalMissing > 0) {
-          extraMsg += ' | ยังไม่มีรูป ' + res.missingImagesSummary.totalMissing + ' รุ่น';
-        }
-        showToast('บันทึกสต็อก ' + res.count + ' รายการ (' + res.totalUnits + ' เครื่อง) เรียบร้อยแล้ว!' + extraMsg);
-        loadCatalogData(true);
-      }).catch(function(err) {
-        btn.disabled = false;
-        btn.textContent = 'ยืนยันบันทึกลงแท็บ "Stock"';
-        showToast('เกิดข้อผิดพลาด: ' + (err.message || err));
       });
     }
 
@@ -4153,25 +4026,14 @@
         showToast('กรุณากรอกชื่อรุ่นและลิงก์รูปภาพ');
         return;
       }
-      var btn = document.getElementById('btnSaveNewImg');
-      btn.disabled = true;
-      btn.textContent = 'กำลังบันทึก...';
-
-      callBackendApi('saveModelImage', {
-        brand: brand,
-        modelKey: modelKey,
-        imageUrl: url
-      }).then(function(res) {
-        btn.disabled = false;
-        btn.textContent = 'บันทึก';
-        if (!res || !res.ok) {
-          if (!res || !res.authError) showToast((res && res.error) || 'บันทึกรูปภาพไม่สำเร็จ');
-          return;
+      apiAction_('saveModelImage', { brand: brand, modelKey: modelKey, imageUrl: url }, {
+        btn: 'btnSaveNewImg', busy: 'กำลังบันทึก...', idle: 'บันทึก', fail: 'บันทึกรูปภาพไม่สำเร็จ',
+        ok: function() {
+          document.getElementById('newImgModelKey').value = '';
+          document.getElementById('newImgUrlInput').value = '';
+          showToast('บันทึกรูปภาพรุ่น ' + modelKey + ' เรียบร้อยแล้ว');
+          loadCatalogData(true).then(renderAdminImageList);
         }
-        document.getElementById('newImgModelKey').value = '';
-        document.getElementById('newImgUrlInput').value = '';
-        showToast('บันทึกรูปภาพรุ่น ' + modelKey + ' เรียบร้อยแล้ว');
-        loadCatalogData(true).then(renderAdminImageList);
       });
     }
 
@@ -4191,17 +4053,12 @@
         return;
       }
       showToast('กำลังบันทึกลิงก์รูปภาพ...');
-      callBackendApi('saveModelImage', {
-        brand: brand,
-        modelKey: modelDesc,
-        imageUrl: url
-      }).then(function(res) {
-        if (!res || !res.ok) {
-          if (!res || !res.authError) showToast((res && res.error) || 'บันทึกไม่สำเร็จ');
-          return;
+      apiAction_('saveModelImage', { brand: brand, modelKey: modelDesc, imageUrl: url }, {
+        fail: 'บันทึกไม่สำเร็จ',
+        ok: function() {
+          showToast('บันทึกรูปภาพเรียบร้อยแล้ว');
+          loadCatalogData(true).then(renderAdminImageList);
         }
-        showToast('บันทึกรูปภาพเรียบร้อยแล้ว');
-        loadCatalogData(true).then(renderAdminImageList);
       });
     }
 
@@ -4213,23 +4070,19 @@
 
       var reader = new FileReader();
       reader.onload = function(evt) {
-        callBackendApi('uploadModelImageFile', {
+        apiAction_('uploadModelImageFile', {
           brand: brand,
           modelKey: modelKey,
           fileName: file.name,
           base64DataUrl: evt.target.result
-        }, 45000).then(function(res) {
-          if (banner) banner.classList.add('hidden');
-          if (!res || !res.ok) {
-            if (!res || !res.authError) showToast((res && res.error) || 'อัปโหลดรูปภาพไม่สำเร็จ');
-            return;
+        }, {
+          ms: 45000, fail: 'อัปโหลดรูปภาพไม่สำเร็จ',
+          after: function() { if (banner) banner.classList.add('hidden'); },
+          ok: function(res) {
+            showToast('อัปโหลดและบันทึกรูปภาพเรียบร้อยแล้ว');
+            if (onDone) onDone(res.imageUrl);
+            loadCatalogData(true).then(renderAdminImageList);
           }
-          showToast('อัปโหลดและบันทึกรูปภาพเรียบร้อยแล้ว');
-          if (onDone) onDone(res.imageUrl);
-          loadCatalogData(true).then(renderAdminImageList);
-        }).catch(function(err) {
-          if (banner) banner.classList.add('hidden');
-          showToast('เกิดข้อผิดพลาด: ' + (err.message || err));
         });
       };
       reader.readAsDataURL(file);
