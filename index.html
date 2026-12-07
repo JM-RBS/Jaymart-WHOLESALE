@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
   <title>Jaymart Wholesale &amp; Stock — ใบราคาขายส่ง &amp; สต็อกสินค้า</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -755,6 +757,111 @@
     var STORAGE_LINE_KEY = 'jm_wholesale_line_user_v2';
     var STORAGE_SESSION_KEY = 'jm_wholesale_session_token_v2';
     var STORAGE_FAST_CACHE_KEY = 'jm_wholesale_fast_cache_v2';
+    var SESSION_OAUTH_STATE_KEY = 'jm_oauth_state';
+    var SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // Session 30 วัน (Server ตรวจซ้ำอีกชั้น)
+
+    var UA = navigator.userAgent || '';
+    var IS_LINE_WEBVIEW = /\bLine\//i.test(UA);
+
+    // ================= GENERIC HELPERS (debounce / chunk render / event delegation) =================
+    function debounce_(fn, wait) {
+      var t = null;
+      return function() {
+        var ctx = this, args = arguments;
+        clearTimeout(t);
+        t = setTimeout(function() { fn.apply(ctx, args); }, wait);
+      };
+    }
+
+    function safeImageUrl_(url) {
+      var s = String(url || '').trim();
+      return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s : '';
+    }
+
+    // สร้าง DOM จาก HTML string ที่ escape แล้ว → DocumentFragment แล้วต่อทีละ chunk ไม่ให้หน้าค้าง
+    var RENDER_JOBS_ = {};
+    function renderInChunks_(container, items, toHtml, jobKey, chunkSize) {
+      var size = chunkSize || 40;
+      var jobId = (RENDER_JOBS_[jobKey] || 0) + 1;
+      RENDER_JOBS_[jobKey] = jobId;
+      container.textContent = '';
+      var idx = 0;
+      var tpl = document.createElement('template');
+      var schedule = window.requestAnimationFrame || function(cb) { return setTimeout(cb, 16); };
+
+      function step() {
+        if (RENDER_JOBS_[jobKey] !== jobId) return; // มีการ render ใหม่มาแทนแล้ว ยกเลิกงานเก่า
+        var end = Math.min(idx + size, items.length);
+        var html = '';
+        for (var i = idx; i < end; i++) html += toHtml(items[i], i);
+        tpl.innerHTML = html;
+        var frag = document.createDocumentFragment();
+        frag.appendChild(tpl.content);
+        container.appendChild(frag);
+        idx = end;
+        if (idx < items.length) schedule(step);
+      }
+      step();
+    }
+
+    // กันการกดซ้อน (touchstart + click / double tap) ใน 450ms บน element เดียวกัน
+    var LAST_ACTIVATION_ = { el: null, at: 0 };
+    function isDuplicateActivation_(el) {
+      var now = Date.now();
+      if (LAST_ACTIVATION_.el === el && now - LAST_ACTIVATION_.at < 450) return true;
+      LAST_ACTIVATION_.el = el;
+      LAST_ACTIVATION_.at = now;
+      return false;
+    }
+
+    // Event delegation: ปุ่มที่สร้างจากข้อมูลใช้ data-* แทน inline onclick (กัน XSS จากชื่อแบรนด์/รุ่น)
+    var DELEGATED_ACTIONS_ = {
+      selectBrand: function(el) { selectBrandTab(el.getAttribute('data-brand') || 'ALL'); },
+      filterMissingBrand: function(el) { filterMissingImagesByBrand(el.getAttribute('data-brand') || 'ALL'); },
+      selectEmail: function(el) { selectSuggestedEmail(el.getAttribute('data-email') || ''); },
+      approveDealer: function(el) { changeDealerStatus(el.getAttribute('data-uid'), 'Approved'); },
+      rejectAmDealer: function(el) { changeDealerStatus(el.getAttribute('data-uid'), 'Rejected'); },
+      openRejectModal: function(el) { openRejectReasonModalByUid(el.getAttribute('data-uid')); },
+      editModel: function(el) { openEditModelByIndex(Number(el.getAttribute('data-idx'))); },
+      saveRowImage: function(el) {
+        var item = (window.LAST_ADMIN_IMAGE_ITEMS || [])[Number(el.getAttribute('data-idx'))];
+        if (item) saveRowModelImage(item.brand, item.modelDesc, 'rowImgUrl_' + el.getAttribute('data-idx'));
+      }
+    };
+
+    document.addEventListener('click', function(e) {
+      var el = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+      if (!el) return;
+      var fn = DELEGATED_ACTIONS_[el.getAttribute('data-action')];
+      if (!fn) return;
+      e.preventDefault();
+      if (el.disabled || isDuplicateActivation_(el)) return;
+      fn(el);
+    });
+
+    document.addEventListener('change', function(e) {
+      var el = e.target;
+      if (!el || el.getAttribute('data-action-change') !== 'rowImageFile') return;
+      var item = (window.LAST_ADMIN_IMAGE_ITEMS || [])[Number(el.getAttribute('data-idx'))];
+      if (item) handleRowModelImageFile(e, item.brand, item.modelDesc);
+    });
+
+    // กันปุ่ม inline onclick เดิมถูกยิงซ้ำจาก ghost click บนมือถือ (capture phase ก่อน handler ของปุ่ม)
+    document.addEventListener('click', function(e) {
+      var btn = e.target && e.target.closest ? e.target.closest('button[onclick]') : null;
+      if (btn && isDuplicateActivation_(btn)) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    }, true);
+
+    // iOS < 15.4: คำนวณความสูงจอจริงแทน 100vh ที่รวมแถบ address bar
+    function updateAppVh_() {
+      document.documentElement.style.setProperty('--app-vh', (window.innerHeight * 0.01) + 'px');
+    }
+    updateAppVh_();
+    window.addEventListener('resize', debounce_(updateAppVh_, 100));
+    window.addEventListener('orientationchange', function() { setTimeout(updateAppVh_, 250); });
 
     var STATE = {
       docTitle: 'Jaymart Wholesale & Stock — ใบราคาขายส่ง & สต็อกสินค้า',
@@ -3452,13 +3559,29 @@
             '</div>' +
           '</div>' +
           '<div class="flex items-center gap-1.5 shrink-0">' +
-            '<input type="file" id="rowImgFile_' + idx + '" accept="image/*" class="sr-only" onchange="handleRowModelImageFile(event, \'' + escapeHtml(item.brand) + '\', \'' + escapeHtml(item.modelDesc) + '\')">' +
+            '<input type="file" id="rowImgFile_' + idx + '" accept="image/*" class="sr-only" data-action-change="rowImageFile" data-idx="' + idx + '">' +
             '<label for="rowImgFile_' + idx + '" class="inline-flex items-center justify-center h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap">อัปโหลดรูป</label>' +
             '<input type="url" id="rowImgUrl_' + idx + '" value="' + escapeHtml(item.imageUrl || '') + '" placeholder="วางลิงก์รูป..." class="w-36 sm:w-48 h-9 px-2.5 rounded-xl border border-slate-300 text-xs">' +
             '<button type="button" onclick="saveRowModelImage(\'' + escapeHtml(item.brand) + '\', \'' + escapeHtml(item.modelDesc) + '\', \'rowImgUrl_' + idx + '\')" class="h-9 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer whitespace-nowrap">บันทึก</button>' +
           '</div>' +
         '</div>';
       }).join('');
+    }
+
+    function handleNewModelImageFile(e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      var brand = (document.getElementById('newImgBrand').value || '').trim();
+      var modelKey = (document.getElementById('newImgModelKey').value || '').trim();
+      if (!modelKey) {
+        showToast('กรุณากรอกชื่อรุ่นก่อนเลือกไฟล์รูปภาพ');
+        e.target.value = '';
+        return;
+      }
+      uploadImageToDrive(brand, modelKey, file, function(url) {
+        document.getElementById('newImgUrlInput').value = url;
+        e.target.value = '';
+      });
     }
 
     function handleNewModelImageFile(e) {
@@ -3504,6 +3627,14 @@
         document.getElementById('newImgUrlInput').value = '';
         showToast('บันทึกรูปภาพรุ่น ' + modelKey + ' เรียบร้อยแล้ว');
         loadCatalogData(true).then(renderAdminImageList);
+      });
+    }
+
+    function handleRowModelImageFile(e, brand, modelDesc) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      uploadImageToDrive(brand, modelDesc, file, function() {
+        e.target.value = '';
       });
     }
 
@@ -3567,7 +3698,59 @@
       reader.readAsDataURL(file);
     }
 
-    var toastTimer = null;
+    function uploadImageToDrive(brand, modelKey, file, onDone) {
+      var banner = document.getElementById('imageUploadProgressBanner');
+      var textEl = document.getElementById('imageUploadProgressText');
+      if (banner) banner.classList.remove('hidden');
+      if (textEl) textEl.textContent = 'กำลังอัปโหลดรูป ' + modelKey + ' ขึ้น Google Drive...';
+
+      // ย่อรูปก่อนอัปโหลด (ด้านยาวสุด 900px, JPEG) ให้ไฟล์เล็ก ประหยัดพื้นที่ Drive ~50-100KB ต่อรูป
+      shrinkImageFile_(file, 900, function(dataUrl) {
+        apiAction_('uploadModelImageFile', {
+          brand: brand,
+          modelKey: modelKey,
+          fileName: file.name.replace(/\.[^.]+$/, '') + '.jpg',
+          base64DataUrl: dataUrl
+        }, {
+          ms: 45000, fail: 'อัปโหลดรูปภาพไม่สำเร็จ',
+          after: function() { if (banner) banner.classList.add('hidden'); },
+          ok: function(res) {
+            showToast('อัปโหลดและบันทึกรูปภาพเรียบร้อยแล้ว');
+            if (onDone) onDone(res.imageUrl);
+            loadCatalogData(true).then(renderAdminImageList);
+          }
+        });
+      });
+    }
+
+    // ย่อรูปด้วย canvas; ถ้าย่อไม่ได้ (เบราว์เซอร์ไม่รองรับ) ส่งไฟล์เดิมแทน
+    function shrinkImageFile_(file, maxSide, cb) {
+      function sendOriginal() {
+        var r = new FileReader();
+        r.onload = function(ev) { cb(ev.target.result); };
+        r.readAsDataURL(file);
+      }
+      var url = (window.URL || window.webkitURL).createObjectURL(file);
+      var img = new Image();
+      img.onload = function() {
+        try {
+          var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          var c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * scale));
+          c.height = Math.max(1, Math.round(img.height * scale));
+          var ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          (window.URL || window.webkitURL).revokeObjectURL(url);
+          cb(c.toDataURL('image/jpeg', 0.82));
+        } catch (e) { sendOriginal(); }
+      };
+      img.onerror = function() { (window.URL || window.webkitURL).revokeObjectURL(url); sendOriginal(); };
+      img.src = url;
+    }
+
+    // Toast มุมจอ (เข้า/ออกด้วย transform + opacity) ซ้อนได้สูงสุด 3 รายการ
     function showToast(msg) {
       var el = document.getElementById('toast');
       if (!el) return;
