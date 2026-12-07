@@ -14,13 +14,17 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     :root {
-      --bg-page: #F8FAFC;
+      --bg-page: #F5F5F7;
       --bg-surface: #FFFFFF;
       --ink-primary: #0F172A;
       --ink-secondary: #475569;
       --ink-muted: #94A3B8;
       --border-subtle: #E2E8F0;
-      --accent-red: #C8102E;
+      --accent-red: #D71920;
+      --accent-red-dark: #B5121A;
+      --accent-red-soft: #FDECEC;
+      --shadow-soft: 0 1px 2px rgba(15,23,42,.04), 0 6px 20px -8px rgba(15,23,42,.10);
+      --shadow-lift: 0 2px 4px rgba(15,23,42,.05), 0 16px 32px -12px rgba(15,23,42,.18);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -52,6 +56,98 @@
       }
     }
 
+    /* ================= UI/UX LAYER (Jaymart minimal e-commerce + bento) ================= */
+    :focus-visible { outline: 2px solid var(--accent-red); outline-offset: 2px; }
+    /* Bento: การ์ดหลักโค้งมน เงาบาง */
+    #lineLoginGate, #dealerRegistrationView, #dealerPendingView, #emptyState {
+      border-radius: 28px !important; box-shadow: var(--shadow-soft) !important; border-color: #ECECEF !important;
+    }
+    #catalogFilterBar { background: transparent; }
+    #catalogFilterBar > div:first-child { }
+    header.sticky { box-shadow: 0 1px 0 rgba(15,23,42,.04), 0 8px 24px -16px rgba(15,23,42,.18); }
+    #stalePriceAlert { border-radius: 18px; box-shadow: var(--shadow-soft); }
+
+    /* การ์ดสินค้า: ใช้ transform/opacity เท่านั้น (GPU) */
+    .product-card {
+      border-radius: 20px !important; border-color: #ECECEF !important; box-shadow: var(--shadow-soft);
+      transition: transform 200ms cubic-bezier(.2,.8,.2,1), box-shadow 200ms ease;
+      will-change: transform;
+      animation: cardIn 260ms ease-out both;
+    }
+    .product-card:hover { transform: translate3d(0,-3px,0); box-shadow: var(--shadow-lift); }
+    .product-card:active { transform: scale(.985); }
+    @keyframes cardIn { from { opacity: 0; transform: translate3d(0,8px,0); } to { opacity: 1; transform: none; } }
+    .expired-card { filter: none !important; background: #F4F4F6 !important; opacity: 1 !important; }
+    .expired-card .price-main { color: #8A8A93 !important; }
+    .expired-card .card-media img { filter: grayscale(100%); opacity: .7; }
+
+    /* แถบสถานะโปร (อยู่ในโฟลว์ ไม่ซ้อนรูป/ป้ายกำไร) */
+    .promo-band { display: flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 11px; font-weight: 700; line-height: 1.2; }
+    .promo-band.expired { background: var(--accent-red); color: #fff; }
+    .promo-band.upcoming { background: #FFF4D6; color: #8A5A00; border-bottom: 1px solid #FFE3A0; }
+    .promo-band .dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; flex: none; }
+
+    /* ป้ายราคา */
+    .price-box { display: grid; grid-template-columns: 1fr; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--accent-red-soft); }
+    .price-box .label { font-size: 11px; font-weight: 700; color: var(--accent-red-dark); letter-spacing: .02em; }
+    .price-main { font-size: 22px; line-height: 1.1; font-weight: 800; color: var(--accent-red); font-variant-numeric: tabular-nums; }
+    @media (min-width: 640px) { .price-main { font-size: 24px; } }
+    .retail-row { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 12px; color: #6B6B75; }
+    .retail-row .v { font-weight: 600; color: #3F3F46; font-variant-numeric: tabular-nums; }
+    .chip { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; line-height: 1.5; }
+    .chip-red { background: #fff; color: var(--accent-red-dark); border: 1px solid #F6C4C6; }
+    .chip-dark { background: #18181B; color: #fff; }
+    .chip-green { background: #E8F7EE; color: #0B6B35; border: 1px solid #BDE8CF; }
+    .cond-box { padding: 8px 10px; border-radius: 12px; background: #FAFAFB; border: 1px dashed #E0E0E6; font-size: 11px; color: #3F3F46; line-height: 1.45; }
+
+    /* ตาราง (แท็บเล็ต/เดสก์ท็อป) + Sticky header + ตัวเลขชิดขวา */
+    #productTableWrap { background: #fff; border: 1px solid #ECECEF; border-radius: 20px; box-shadow: var(--shadow-soft); overflow: auto; max-height: calc(100vh - 230px); max-height: calc(100dvh - 230px); -webkit-overflow-scrolling: touch; }
+    #productTable { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+    #productTable thead th { position: sticky; top: 0; z-index: 5; background: #18181B; color: #fff; text-align: left; font-weight: 700; padding: 12px 14px; white-space: nowrap; font-size: 12px; letter-spacing: .02em; }
+    #productTable thead th.num { text-align: right; }
+    #productTable tbody td { padding: 10px 14px; border-bottom: 1px solid #F0F0F3; vertical-align: middle; background: #fff; }
+    #productTable tbody tr:hover td { background: #FAFAFB; }
+    #productTable td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #productTable td.price { color: var(--accent-red); font-weight: 800; font-size: 15px; }
+    #productTable tr.row-expired td { background: #F6F6F8; color: #8A8A93; }
+    #productTable tr.row-expired td.price { color: #8A8A93; }
+    #productTable .thumb { width: 44px; height: 44px; border-radius: 10px; border: 1px solid #ECECEF; object-fit: contain; background: #fff; padding: 2px; }
+    .view-toggle { display: none; }
+    @media (min-width: 768px) { .view-toggle { display: inline-flex; } }
+    .view-toggle button { height: 40px; padding: 0 12px; font-size: 12px; font-weight: 700; color: #52525B; cursor: pointer; transition: background-color 150ms, color 150ms; }
+    .view-toggle button[aria-pressed="true"] { background: #18181B; color: #fff; }
+
+    /* กริดสินค้า: มือถือ 2 คอลัมน์ นิ้วไม่เบียด / แท็บเล็ต 3 / เดสก์ท็อป 4-5 */
+    #productGrid, #loadingGrid { gap: 12px; }
+    @media (min-width: 640px) { #productGrid, #loadingGrid { gap: 16px; } }
+    @media (max-width: 380px) { #productGrid, #loadingGrid { grid-template-columns: 1fr !important; } }
+    #productGrid button, #productGrid label { min-height: 36px; }
+
+    /* Skeleton shimmer (transform เท่านั้น) */
+    .skeleton-card { position: relative; overflow: hidden; border-radius: 20px; background: #fff; border: 1px solid #ECECEF; box-shadow: var(--shadow-soft); }
+    .skeleton-card .sk { background: #ECECEF; border-radius: 10px; }
+    .skeleton-card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.75) 50%, transparent 70%); transform: translate3d(-100%,0,0); animation: shimmer 1.3s infinite; }
+    @keyframes shimmer { to { transform: translate3d(100%,0,0); } }
+
+    /* Toast มุมจอ */
+    #toastStack { position: fixed; z-index: 70; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; width: min(360px, calc(100vw - 32px)); }
+    .toast-item { pointer-events: auto; display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 12px 14px; border-radius: 16px; background: #18181B; color: #fff; font-size: 13px; line-height: 1.45; font-weight: 500; box-shadow: var(--shadow-lift); border-left: 4px solid #71717A; opacity: 0; transform: translate3d(24px,0,0); transition: opacity 220ms ease, transform 220ms cubic-bezier(.2,.8,.2,1); }
+    .toast-item.show { opacity: 1; transform: none; }
+    .toast-item.success { border-left-color: #22C55E; }
+    .toast-item.error { border-left-color: var(--accent-red); }
+    .toast-item .t-close { margin-left: auto; color: #A1A1AA; cursor: pointer; padding: 0 2px; }
+    @media (max-width: 639px) { #toastStack { right: 12px; left: 12px; width: auto; align-items: stretch; } .toast-item { transform: translate3d(0,16px,0); } }
+
+    /* Confirm dialog แทน window.confirm */
+    .ui-dialog-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(15,15,20,.5); display: flex; align-items: center; justify-content: center; padding: 16px; opacity: 0; transition: opacity 180ms ease; }
+    .ui-dialog-backdrop.show { opacity: 1; }
+    .ui-dialog { width: 100%; max-width: 380px; background: #fff; border-radius: 24px; padding: 22px; box-shadow: var(--shadow-lift); transform: translate3d(0,12px,0) scale(.98); transition: transform 200ms cubic-bezier(.2,.8,.2,1); }
+    .ui-dialog-backdrop.show .ui-dialog { transform: none; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+
     /* ---- Cross-OS fixes (ไม่เปลี่ยนดีไซน์) ---- */
     /* ตัด double-tap zoom / หน่วง 300ms และกัน click ซ้อน touch บน iOS/Android/LINE WebView */
     button, a, label, input, select, textarea, [data-action] { touch-action: manipulation; }
@@ -79,7 +175,7 @@
     }
   </style>
 </head>
-<body class="min-h-[100dvh] flex flex-col bg-[#F8FAFC] text-slate-900">
+<body class="min-h-[100dvh] flex flex-col bg-[#F5F5F7] text-slate-900">
 
   <!-- Top Sticky Header -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200">
@@ -88,8 +184,8 @@
 
         <div class="flex flex-col gap-1.5 min-w-0">
           <div class="flex items-center justify-center lg:justify-start gap-2.5">
-            <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#C8102E] shadow-xs shrink-0 select-none">
-              <span class="px-2 py-0.5 rounded-full bg-white text-[#C8102E] font-extrabold text-xs tracking-tight leading-none">Jaymart</span>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D71920] shadow-xs shrink-0 select-none">
+              <span class="px-2 py-0.5 rounded-full bg-white text-[#D71920] font-extrabold text-xs tracking-tight leading-none">Jaymart</span>
               <span class="text-white font-extrabold text-xs tracking-wide leading-none">WHOLESALE &amp; STOCK</span>
             </div>
 
@@ -131,7 +227,7 @@
               <span id="headerPendingDot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-600 ring-2 ring-white"></span>
             </button>
 
-            <button id="headerPdfBtn" onclick="openPdfModal()" class="hidden col-span-3 justify-self-end lg:col-auto btn-press inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-3.5 rounded-xl bg-[#C8102E] hover:bg-red-700 text-white text-xs sm:text-sm font-semibold shadow-xs cursor-pointer whitespace-nowrap shrink-0">
+            <button id="headerPdfBtn" onclick="openPdfModal()" class="hidden col-span-3 justify-self-end lg:col-auto btn-press inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-3.5 rounded-xl bg-[#D71920] hover:bg-red-700 text-white text-xs sm:text-sm font-semibold shadow-xs cursor-pointer whitespace-nowrap shrink-0">
               <svg width="15" height="15" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
               <span>ดาวน์โหลด PDF</span>
             </button>
@@ -160,6 +256,10 @@
               <input id="hideExpiredToggle" type="checkbox" onchange="renderProductsDebounced()" class="w-4 h-4 rounded border-slate-300 text-slate-900">
               <span>ซ่อนรุ่นหมดโปรฯ</span>
             </label>
+            <div class="view-toggle items-center rounded-xl border border-slate-200 bg-white overflow-hidden" role="group" aria-label="มุมมอง">
+              <button type="button" id="viewGridBtn" aria-pressed="true" onclick="setViewMode('grid')">การ์ด</button>
+              <button type="button" id="viewTableBtn" aria-pressed="false" onclick="setViewMode('table')">ตาราง</button>
+            </div>
             <div id="resultCount" class="h-9 sm:h-10 px-3 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold flex items-center whitespace-nowrap font-num">0 รุ่น</div>
           </div>
         </div>
@@ -317,7 +417,7 @@
           </div>
         </div>
 
-        <button id="btnSubmitDealerReg" type="submit" class="btn-press w-full h-12 rounded-2xl bg-[#C8102E] hover:bg-red-700 text-white font-bold text-sm shadow-md cursor-pointer">
+        <button id="btnSubmitDealerReg" type="submit" class="btn-press w-full h-12 rounded-2xl bg-[#D71920] hover:bg-red-700 text-white font-bold text-sm shadow-md cursor-pointer">
           ส่งข้อมูลลงทะเบียนขออนุมัติ
         </button>
       </form>
@@ -359,15 +459,38 @@
         <span id="stalePriceAlertText">ไม่ได้อัปเดตนานเกิน 7 วัน รบกวนติดต่อแอดมินเพื่ออัปเดตข้อมูล</span>
       </div>
 
-      <div id="loadingGrid" class="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
-        <div class="h-72 rounded-2xl skeleton"></div>
-        <div class="h-72 rounded-2xl skeleton"></div>
-        <div class="h-72 rounded-2xl skeleton"></div>
-        <div class="h-72 rounded-2xl skeleton"></div>
-        <div class="h-72 rounded-2xl skeleton hidden xl:block"></div>
+      <div id="loadingGrid" aria-hidden="true" class="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div class="skeleton-card"><div class="sk aspect-square" style="border-radius:0"></div><div class="p-3.5 space-y-2.5"><div class="sk h-3 w-1/3"></div><div class="sk h-4 w-5/6"></div><div class="sk h-12 w-full"></div><div class="sk h-3 w-2/3"></div></div></div>
+        <div class="skeleton-card"><div class="sk aspect-square" style="border-radius:0"></div><div class="p-3.5 space-y-2.5"><div class="sk h-3 w-1/3"></div><div class="sk h-4 w-5/6"></div><div class="sk h-12 w-full"></div><div class="sk h-3 w-2/3"></div></div></div>
+        <div class="skeleton-card"><div class="sk aspect-square" style="border-radius:0"></div><div class="p-3.5 space-y-2.5"><div class="sk h-3 w-1/3"></div><div class="sk h-4 w-5/6"></div><div class="sk h-12 w-full"></div><div class="sk h-3 w-2/3"></div></div></div>
+        <div class="skeleton-card"><div class="sk aspect-square" style="border-radius:0"></div><div class="p-3.5 space-y-2.5"><div class="sk h-3 w-1/3"></div><div class="sk h-4 w-5/6"></div><div class="sk h-12 w-full"></div><div class="sk h-3 w-2/3"></div></div></div>
+        <div class="skeleton-card"><div class="sk aspect-square" style="border-radius:0"></div><div class="p-3.5 space-y-2.5"><div class="sk h-3 w-1/3"></div><div class="sk h-4 w-5/6"></div><div class="sk h-12 w-full"></div><div class="sk h-3 w-2/3"></div></div></div>
+        <div class="skeleton-card"><div class="sk aspect-square" style="border-radius:0"></div><div class="p-3.5 space-y-2.5"><div class="sk h-3 w-1/3"></div><div class="sk h-4 w-5/6"></div><div class="sk h-12 w-full"></div><div class="sk h-3 w-2/3"></div></div></div>
+        <div class="skeleton-card"><div class="sk aspect-square" style="border-radius:0"></div><div class="p-3.5 space-y-2.5"><div class="sk h-3 w-1/3"></div><div class="sk h-4 w-5/6"></div><div class="sk h-12 w-full"></div><div class="sk h-3 w-2/3"></div></div></div>
+        <div class="skeleton-card"><div class="sk aspect-square" style="border-radius:0"></div><div class="p-3.5 space-y-2.5"><div class="sk h-3 w-1/3"></div><div class="sk h-4 w-5/6"></div><div class="sk h-12 w-full"></div><div class="sk h-3 w-2/3"></div></div></div>
+        <div class="skeleton-card"><div class="sk aspect-square" style="border-radius:0"></div><div class="p-3.5 space-y-2.5"><div class="sk h-3 w-1/3"></div><div class="sk h-4 w-5/6"></div><div class="sk h-12 w-full"></div><div class="sk h-3 w-2/3"></div></div></div>
+        <div class="skeleton-card"><div class="sk aspect-square" style="border-radius:0"></div><div class="p-3.5 space-y-2.5"><div class="sk h-3 w-1/3"></div><div class="sk h-4 w-5/6"></div><div class="sk h-12 w-full"></div><div class="sk h-3 w-2/3"></div></div></div>
       </div>
 
       <div id="productGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4"></div>
+
+      <div id="productTableWrap" class="hidden">
+        <table id="productTable">
+          <thead>
+            <tr>
+              <th style="width:64px"></th>
+              <th>รุ่นสินค้า</th>
+              <th class="num">ราคาปลีก (RRP)</th>
+              <th class="num">ราคาส่ง</th>
+              <th class="num">กำไร</th>
+              <th>เงื่อนไข / โปรโมชัน</th>
+              <th class="num">สต็อก</th>
+              <th style="width:60px"></th>
+            </tr>
+          </thead>
+          <tbody id="productTableBody"></tbody>
+        </table>
+      </div>
 
       <div id="emptyState" class="hidden py-16 text-center bg-white rounded-3xl border border-slate-200">
         <p class="text-base font-bold text-slate-700">ไม่พบรายการสินค้าตามเงื่อนไขที่ค้นหา</p>
@@ -439,7 +562,7 @@
 
       <div class="px-5 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2.5">
         <button type="button" onclick="closeModal('pdfModal')" class="h-11 px-4 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 cursor-pointer">ยกเลิก</button>
-        <button type="button" id="generatePdfBtn" onclick="generatePdfDocument()" class="btn-press h-11 px-5 rounded-xl bg-[#C8102E] text-white text-sm font-semibold cursor-pointer">สร้างและดาวน์โหลด PDF</button>
+        <button type="button" id="generatePdfBtn" onclick="generatePdfDocument()" class="btn-press h-11 px-5 rounded-xl bg-[#D71920] text-white text-sm font-semibold cursor-pointer">สร้างและดาวน์โหลด PDF</button>
       </div>
     </div>
   </div>
@@ -769,7 +892,7 @@
     </div>
   </div>
 
-  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg"></div>
+  <div id="toastStack" role="status" aria-live="polite" aria-atomic="false"></div>
 
   <script>
     if (window.pdfjsLib) {
@@ -930,7 +1053,7 @@
       if (b.indexOf('HONOR') !== -1) return { hex: '#0284C7', rgb: [2, 132, 199] };
       if (b.indexOf('INFINIX') !== -1 || b.indexOf('TECNO') !== -1) return { hex: '#16A34A', rgb: [22, 163, 74] };
       if (b.indexOf('APPLE') !== -1 || b.indexOf('IPHONE') !== -1) return { hex: '#1E293B', rgb: [30, 41, 59] };
-      return { hex: '#C8102E', rgb: [200, 16, 46] };
+      return { hex: '#D71920', rgb: [215, 25, 32] };
     }
 
     var LOGIN_IN_PROGRESS_ = false;
@@ -1555,6 +1678,8 @@
         if (catalogArea) catalogArea.classList.remove('hidden');
         if (filterBar) filterBar.classList.remove('hidden');
         if (pdfBtn) pdfBtn.classList.remove('hidden');
+        var skelGrid = document.getElementById('loadingGrid');
+        if (skelGrid && !STATE.products.length) skelGrid.classList.remove('hidden');
 
         if (STATE.isAdmin) {
           if (switchBtn) switchBtn.classList.remove('hidden');
@@ -2216,7 +2341,33 @@
       renderProductsDebounced();
     }
 
+    // มุมมองการ์ด/ตาราง: มือถือใช้การ์ดเสมอ, จอ >= 768px เลือกได้ (ค่าเริ่มต้น: เดสก์ท็อปเป็นตาราง)
+    var VIEW_MODE_ = '';
+    function isTableView_() {
+      var wide = window.matchMedia && window.matchMedia('(min-width: 768px)').matches;
+      if (!wide) return false;
+      var mode = VIEW_MODE_ || (window.matchMedia('(min-width: 1024px)').matches ? 'table' : 'grid');
+      return mode === 'table';
+    }
+
+    function syncViewToggle_() {
+      var t = isTableView_();
+      var g = document.getElementById('viewGridBtn');
+      var b = document.getElementById('viewTableBtn');
+      if (g) g.setAttribute('aria-pressed', String(!t));
+      if (b) b.setAttribute('aria-pressed', String(t));
+    }
+
+    function setViewMode(mode) {
+      VIEW_MODE_ = mode === 'table' ? 'table' : 'grid';
+      syncViewToggle_();
+      renderProducts();
+    }
+
+    window.addEventListener('resize', debounce_(function() { syncViewToggle_(); if (STATE.products.length) renderProducts(); }, 200));
+
     function renderProducts() {
+      syncViewToggle_();
       var grid = document.getElementById('productGrid');
       var emptyState = document.getElementById('emptyState');
       var countEl = document.getElementById('resultCount');
@@ -2244,9 +2395,15 @@
 
       if (countEl) countEl.textContent = filtered.length + ' รุ่น';
 
+      var skel = document.getElementById('loadingGrid');
+      if (skel) skel.classList.add('hidden');
+
       if (!filtered.length) {
         RENDER_JOBS_['productGrid'] = (RENDER_JOBS_['productGrid'] || 0) + 1;
+        RENDER_JOBS_['productTable'] = (RENDER_JOBS_['productTable'] || 0) + 1;
         grid.textContent = '';
+        document.getElementById('productTableBody').textContent = '';
+        document.getElementById('productTableWrap').classList.add('hidden');
         if (emptyState) emptyState.classList.remove('hidden');
         return;
       }
@@ -2255,6 +2412,53 @@
 
       window.LAST_RENDERED_ITEMS = filtered;
       // Chunk rendering (DocumentFragment ทีละ 40 การ์ด) กันหน้าค้างเมื่อสินค้าเยอะ
+      var useTable = isTableView_();
+      var wrap = document.getElementById('productTableWrap');
+      if (wrap) wrap.classList.toggle('hidden', !useTable);
+      grid.classList.toggle('hidden', useTable);
+
+      function condChipsHtml(note) {
+        var t = String(note || '');
+        var out = '';
+        if (/0\s*%/.test(t)) out += '<span class="chip chip-red">ผ่อน 0%</span>';
+        else if (/ผ่อน/.test(t)) out += '<span class="chip chip-red">ผ่อน</span>';
+        if (/เงินสด/.test(t)) out += '<span class="chip chip-dark">เงินสด</span>';
+        return out;
+      }
+
+      if (useTable) {
+        grid.textContent = '';
+        renderInChunks_(document.getElementById('productTableBody'), filtered, function(item, itemIdx) {
+          var promo = getPromoInfo(item.period);
+          var isInactive = promo.state !== 'active';
+          var profit = (item.rrp > 0 && item.wholesale > 0 && item.rrp > item.wholesale) ? (item.rrp - item.wholesale) : 0;
+          var profitPercent = profit > 0 ? Math.round((profit / item.rrp) * 1000) / 10 : 0;
+          var theme = getBrandTheme(item.brand);
+          var img = safeImageUrl_(item.imageUrl)
+            ? '<img class="thumb" loading="lazy" referrerpolicy="no-referrer" src="' + escapeHtml(safeImageUrl_(item.imageUrl)) + '" alt="">'
+            : '<div class="thumb" style="display:flex;align-items:center;justify-content:center;font-size:9px;color:#A1A1AA">ไม่มีรูป</div>';
+          var statusChip = promo.state === 'expired'
+            ? '<span class="chip" style="background:#D71920;color:#fff">หมดโปรโมชั่น</span>'
+            : (promo.state === 'upcoming' ? '<span class="chip" style="background:#FFF4D6;color:#8A5A00">' + escapeHtml(promo.label) + '</span>' : '');
+          var cond = condChipsHtml(item.note) + statusChip;
+          var detail = (item.note ? '<div style="font-size:11px;color:#52525B;white-space:pre-line;margin-top:3px">' + escapeHtml(item.note) + '</div>' : '') +
+            (item.period ? '<div class="font-num" style="font-size:11px;color:#8A8A93;margin-top:2px">' + escapeHtml(item.period) + '</div>' : '');
+          return '<tr' + (isInactive ? ' class="row-expired"' : '') + '>' +
+            '<td>' + img + '</td>' +
+            '<td><div style="font-size:10.5px;font-weight:800;letter-spacing:.06em;color:' + theme.hex + '">' + escapeHtml(item.brand) + '</div>' +
+              '<div style="font-weight:700;color:#18181B">' + escapeHtml(item.modelDesc) + '</div></td>' +
+            '<td class="num">' + (item.rrp > 0 ? '฿' + formatMoney(item.rrp) : '-') + '</td>' +
+            '<td class="num price">' + (item.isStockOnly ? '<span class="chip chip-green">ไม่มีราคาส่ง</span>' : '฿' + formatMoney(item.wholesale)) + '</td>' +
+            '<td class="num">' + (profitPercent > 0 ? '<span class="chip chip-red">+' + profitPercent + '%</span>' : '-') + '</td>' +
+            '<td><div style="display:flex;gap:4px;flex-wrap:wrap">' + cond + '</div>' + detail + '</td>' +
+            '<td class="num">' + (item.stockTotal > 0 ? '<span class="chip chip-green">' + Number(item.stockTotal || 0) + ' เครื่อง</span>' : '-') + '</td>' +
+            '<td class="num">' + (STATE.isAdmin ? '<button type="button" data-action="editModel" data-idx="' + itemIdx + '" class="btn-press h-9 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer" aria-label="แก้ไขราคา">✎</button>' : '') + '</td>' +
+          '</tr>';
+        }, 'productTable', 40);
+        return;
+      }
+
+      document.getElementById('productTableBody').textContent = '';
       renderInChunks_(grid, filtered, function(item, itemIdx) {
         var theme = getBrandTheme(item.brand);
         var promo = getPromoInfo(item.period);
@@ -2262,92 +2466,82 @@
         var profit = (item.rrp > 0 && item.wholesale > 0 && item.rrp > item.wholesale) ? (item.rrp - item.wholesale) : 0;
         var profitPercent = profit > 0 ? Math.round((profit / item.rrp) * 1000) / 10 : 0;
 
-        var badgeHtml = '';
+        // แถบสถานะโปร: อยู่บนสุดของการ์ดในโฟลว์ ไม่ซ้อนรูป/ป้ายกำไร
+        var bandHtml = '';
         if (promo.state === 'expired') {
-          badgeHtml = '<span class="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-lg bg-slate-800/90 text-white text-[10px] font-bold">หมดโปรโมชั่น</span>';
+          bandHtml = '<div class="promo-band expired" role="status"><span class="dot"></span>หมดโปรโมชั่นแล้ว</div>';
         } else if (promo.state === 'upcoming') {
-          badgeHtml = '<span class="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-lg bg-amber-500 text-white text-[10px] font-bold">' + escapeHtml(promo.label) + '</span>';
+          bandHtml = '<div class="promo-band upcoming" role="status"><span class="dot"></span>' + escapeHtml(promo.label) + '</div>';
         }
 
         var profitBadgeHtml = profitPercent > 0
-          ? '<span class="absolute top-2.5 right-2.5 z-10 px-2.5 py-1 rounded-full bg-[#E11D48] text-white text-[11px] font-bold shadow-xs font-num">กำไร +' + profitPercent + '%</span>'
+          ? '<span class="absolute top-2.5 right-2.5 z-10 px-2.5 py-1 rounded-full bg-[#D71920] text-white text-[11px] font-bold shadow-xs font-num">กำไร +' + profitPercent + '%</span>'
           : '';
 
-        var imgHtml = item.imageUrl
-          ? '<img src="' + escapeHtml(safeImageUrl_(item.imageUrl)) + '" alt="' + escapeHtml(item.modelDesc) + '" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-contain p-3 transition duration-300">'
+        var imgHtml = safeImageUrl_(item.imageUrl)
+          ? '<img src="' + escapeHtml(safeImageUrl_(item.imageUrl)) + '" alt="' + escapeHtml(item.modelDesc) + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="w-full h-full object-contain p-3">'
           : '<div class="w-full h-full flex flex-col items-center justify-center text-slate-300 p-4">' +
               '<svg class="w-10 h-10 mb-1" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>' +
               '<span class="text-[11px] font-medium text-slate-400">ไม่มีรูปภาพ</span>' +
             '</div>';
 
-        var rrpHtml = item.rrp > 0
-          ? '<div class="flex items-center justify-between text-xs text-slate-500">' +
-              '<span>ราคาปกติ (RRP)</span>' +
-              '<span class="font-semibold text-slate-600 font-num">฿' + formatMoney(item.rrp) + '</span>' +
-            '</div>'
+        var priceHtml = item.isStockOnly
+          ? '<div class="price-box" style="background:#EEF4FF"><span class="label" style="color:#1D4ED8">สต็อกสาขา</span><span class="text-xs font-semibold text-slate-600">ไม่มีราคาส่ง</span></div>'
+          : '<div class="price-box"><span class="label">ราคาส่ง</span><span class="price-main">฿' + formatMoney(item.wholesale) + '</span></div>';
+
+        var retailHtml = item.rrp > 0
+          ? '<div class="retail-row"><span>ราคาปลีก (RRP)</span><span class="v">฿' + formatMoney(item.rrp) + '</span></div>'
+          : '';
+
+        var chips = condChipsHtml(item.note);
+        var noteHtml = item.note
+          ? '<div class="cond-box">' + (chips ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px">' + chips + '</div>' : '') +
+              '<div style="font-weight:700;color:#B5121A;margin-bottom:1px">เงื่อนไข / รายละเอียด</div>' +
+              '<div class="whitespace-pre-line">' + escapeHtml(item.note) + '</div></div>'
           : '';
 
         var stockHtml = '';
         if (item.stockTotal > 0 && item.stockColors && item.stockColors.length) {
-          var chips = item.stockColors.filter(function(c) { return c.qty > 0; }).map(function(c) {
-            return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[10px] sm:text-[11px] font-semibold text-emerald-800">' +
-              '<span>' + escapeHtml(c.color) + '</span>' +
-              '<span class="font-bold font-num text-emerald-950">(' + Number(c.qty || 0) + ')</span>' +
-            '</span>';
+          var colorChips = item.stockColors.filter(function(c) { return c.qty > 0; }).map(function(c) {
+            return '<span class="chip chip-green">' + escapeHtml(c.color) + ' (' + Number(c.qty || 0) + ')</span>';
           }).join('');
-          stockHtml = '<div class="pt-1.5 border-t border-slate-100 space-y-1.5">' +
+          stockHtml = '<div class="pt-2 border-t border-slate-100 space-y-1.5">' +
             '<div class="flex items-center justify-between text-[11px]">' +
               '<span class="font-bold text-emerald-700">สต็อกพร้อมส่ง</span>' +
-              '<span class="px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold font-num text-[10px]">รวม ' + Number(item.stockTotal || 0) + ' เครื่อง</span>' +
+              '<span class="chip chip-dark font-num">รวม ' + Number(item.stockTotal || 0) + ' เครื่อง</span>' +
             '</div>' +
-            '<div class="flex flex-wrap gap-1">' + chips + '</div>' +
+            '<div class="flex flex-wrap gap-1">' + colorChips + '</div>' +
           '</div>';
         }
 
-        var noteHtml = item.note
-          ? '<div class="p-2.5 rounded-xl bg-rose-50/80 border-2 border-rose-500 text-[11px] text-rose-950 leading-snug space-y-0.5">' +
-              '<div class="font-extrabold text-rose-700">รายละเอียด :</div>' +
-              '<div class="font-semibold text-rose-950 whitespace-pre-line">' + escapeHtml(item.note) + '</div>' +
-            '</div>'
-          : '';
-
         var periodHtml = item.period
-          ? '<div class="pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">' +
-              '<span>ระยะเวลา</span>' +
+          ? '<div class="flex items-center justify-between text-[11px] text-slate-500 pt-2 border-t border-slate-100">' +
+              '<span>ระยะเวลาโปร</span>' +
               '<span class="font-medium text-slate-700 font-num">' + escapeHtml(item.period) + '</span>' +
             '</div>'
           : '';
 
         var adminEditHtml = STATE.isAdmin
-          ? '<button type="button" data-action="editModel" data-idx="' + itemIdx + '" class="btn-press w-full mt-1.5 h-8 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer">✎ แก้ไขราคา / รายละเอียด</button>'
+          ? '<button type="button" data-action="editModel" data-idx="' + itemIdx + '" class="btn-press w-full h-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">✎ แก้ไขราคา / รายละเอียด</button>'
           : '';
 
-        return '<article class="product-card bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col ' + (isInactive ? 'expired-card' : '') + '">' +
-          '<div class="relative aspect-square bg-slate-50/70 border-b border-slate-100 overflow-hidden">' +
-            badgeHtml +
+        return '<article class="product-card bg-white border overflow-hidden flex flex-col ' + (isInactive ? 'expired-card' : '') + '">' +
+          bandHtml +
+          '<div class="card-media relative aspect-square bg-slate-50/70 overflow-hidden">' +
             profitBadgeHtml +
             imgHtml +
           '</div>' +
-          '<div class="p-3.5 flex-1 flex flex-col justify-between space-y-2.5">' +
+          '<div class="p-3 sm:p-3.5 flex-1 flex flex-col gap-2.5">' +
             '<div>' +
               '<span class="text-[11px] font-extrabold uppercase tracking-wider" style="color:' + theme.hex + '">' + escapeHtml(item.brand) + '</span>' +
-              '<h3 class="text-xs sm:text-sm font-bold text-slate-900 mt-0.5 leading-snug line-clamp-2">' + escapeHtml(item.modelDesc) + '</h3>' +
+              '<h3 class="text-[13px] sm:text-sm font-bold text-slate-900 mt-0.5 leading-snug line-clamp-2">' + escapeHtml(item.modelDesc) + '</h3>' +
             '</div>' +
-            '<div class="space-y-1.5 pt-2 border-t border-slate-100">' +
-              rrpHtml +
-              (item.isStockOnly
-                ? '<div class="flex items-center justify-between gap-1 py-1">' +
-                    '<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 text-[11px] font-bold">สต็อกสาขา (ไม่มีราคาส่ง)</span>' +
-                  '</div>'
-                : '<div class="flex items-baseline justify-between gap-1">' +
-                    '<span class="text-xs font-bold text-slate-700">ราคาส่ง</span>' +
-                    '<span class="text-xl sm:text-2xl font-black text-[#C8102E] font-num tracking-tight">฿' + formatMoney(item.wholesale) + '</span>' +
-                  '</div>') +
-              noteHtml +
-              stockHtml +
-              periodHtml +
-              adminEditHtml +
-            '</div>' +
+            priceHtml +
+            retailHtml +
+            noteHtml +
+            stockHtml +
+            periodHtml +
+            adminEditHtml +
           '</div>' +
         '</article>';
       }, 'productGrid', 40);
@@ -2457,7 +2651,7 @@
         priceOpt.classList.remove('hidden');
         stockOpt.classList.add('hidden');
         genBtn.textContent = 'สร้าง PDF ใบราคาขายส่ง';
-        genBtn.className = 'btn-press h-11 px-5 rounded-xl bg-[#C8102E] hover:bg-red-700 text-white text-sm font-semibold cursor-pointer';
+        genBtn.className = 'btn-press h-11 px-5 rounded-xl bg-[#D71920] hover:bg-red-700 text-white text-sm font-semibold cursor-pointer';
         renderPdfBrandList(sortBrandsAppleFirst_(STATE.brands));
       }
     }
@@ -2496,7 +2690,7 @@
       }
       listEl.innerHTML = brands.map(function(b) {
         return '<label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm font-semibold text-slate-800">' +
-          '<input type="checkbox" name="pdfBrandCheck" value="' + escapeHtml(b) + '" checked class="w-4 h-4 rounded border-slate-300 text-[#C8102E]">' +
+          '<input type="checkbox" name="pdfBrandCheck" value="' + escapeHtml(b) + '" checked class="w-4 h-4 rounded border-slate-300 text-[#D71920]">' +
           '<span class="truncate">' + escapeHtml(b) + '</span>' +
         '</label>';
       }).join('');
@@ -2574,7 +2768,7 @@
     }
 
     async function lineWebviewPdfFallback_(doc, pdfBlob, fileName) {
-      var goExternal = window.confirm('แอป LINE ไม่รองรับการดาวน์โหลดไฟล์โดยตรง\n\nกด "ตกลง" เพื่อเปิดใน Browser ภายนอก (Safari/Chrome) แล้วกดดาวน์โหลดอีกครั้ง\nกด "ยกเลิก" เพื่อลองเปิดไฟล์ PDF ในหน้านี้');
+      var goExternal = await uiConfirm_('เปิดใน Browser ภายนอก', 'แอป LINE ไม่รองรับการดาวน์โหลดไฟล์โดยตรง\nเปิดใน Safari/Chrome เพื่อดาวน์โหลด หรือเลือก "เปิดในหน้านี้" เพื่อดูไฟล์ PDF ที่นี่', 'เปิดใน Browser', 'เปิดในหน้านี้');
       if (goExternal) {
         openInExternalBrowser('');
         return;
@@ -4041,16 +4235,85 @@
       reader.readAsDataURL(file);
     }
 
-    var toastTimer = null;
+    // Toast มุมจอ (เข้า/ออกด้วย transform + opacity) ซ้อนได้สูงสุด 3 รายการ
     function showToast(msg) {
-      var el = document.getElementById('toast');
-      if (!el) return;
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(function() {
-        el.classList.add('hidden');
-      }, 3200);
+      var stack = document.getElementById('toastStack');
+      if (!stack) return;
+      var text = String(msg == null ? '' : msg);
+      var type = /ผิดพลาด|ไม่สำเร็จ|ไม่พบ|ไม่ถูกต้อง|หมดอายุ|ล็อก|ผิดเกิน|ไม่สามารถ|ล้มเหลว|ปฏิเสธ/.test(text) ? 'error'
+        : (/สำเร็จ|เรียบร้อย|อนุมัติ|บันทึก|อัปเดต|ดาวน์โหลด/.test(text) ? 'success' : 'info');
+
+      while (stack.children.length >= 3) stack.removeChild(stack.firstChild);
+
+      var el = document.createElement('div');
+      el.className = 'toast-item ' + type;
+      el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+      var span = document.createElement('span');
+      span.textContent = text; // textContent เท่านั้น ไม่ใช้ innerHTML
+      var close = document.createElement('button');
+      close.type = 'button';
+      close.className = 't-close';
+      close.setAttribute('aria-label', 'ปิดการแจ้งเตือน');
+      close.textContent = '✕';
+      el.appendChild(span);
+      el.appendChild(close);
+      stack.appendChild(el);
+      requestAnimationFrame(function() { requestAnimationFrame(function() { el.classList.add('show'); }); });
+
+      var removed = false;
+      function dismiss() {
+        if (removed) return;
+        removed = true;
+        el.classList.remove('show');
+        setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 260);
+      }
+      close.addEventListener('click', dismiss);
+      setTimeout(dismiss, type === 'error' ? 5200 : 3400);
+    }
+
+    // Dialog ยืนยันแทน window.confirm (คืนค่า Promise<boolean>)
+    function uiConfirm_(title, message, okText, cancelText) {
+      return new Promise(function(resolve) {
+        var back = document.createElement('div');
+        back.className = 'ui-dialog-backdrop';
+        var box = document.createElement('div');
+        box.className = 'ui-dialog';
+        box.setAttribute('role', 'dialog');
+        box.setAttribute('aria-modal', 'true');
+        var h = document.createElement('h3');
+        h.className = 'text-base font-bold text-slate-900';
+        h.textContent = title;
+        var pEl = document.createElement('p');
+        pEl.className = 'text-sm text-slate-600 mt-2 leading-relaxed whitespace-pre-line';
+        pEl.textContent = message;
+        var row = document.createElement('div');
+        row.className = 'flex gap-2.5 mt-5';
+        var cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'btn-press flex-1 h-11 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold cursor-pointer';
+        cancel.textContent = cancelText || 'ยกเลิก';
+        var ok = document.createElement('button');
+        ok.type = 'button';
+        ok.className = 'btn-press flex-1 h-11 rounded-xl bg-[#D71920] text-white text-sm font-bold cursor-pointer';
+        ok.textContent = okText || 'ตกลง';
+        row.appendChild(cancel);
+        row.appendChild(ok);
+        box.appendChild(h);
+        box.appendChild(pEl);
+        box.appendChild(row);
+        back.appendChild(box);
+        document.body.appendChild(back);
+        requestAnimationFrame(function() { back.classList.add('show'); });
+        function done(v) {
+          back.classList.remove('show');
+          setTimeout(function() { if (back.parentNode) back.parentNode.removeChild(back); }, 200);
+          resolve(v);
+        }
+        ok.addEventListener('click', function() { done(true); });
+        cancel.addEventListener('click', function() { done(false); });
+        back.addEventListener('click', function(ev) { if (ev.target === back) done(false); });
+        ok.focus();
+      });
     }
   </script>
 </body>
