@@ -895,7 +895,7 @@
     var STORAGE_SESSION_EXP_KEY = 'jm_wholesale_session_exp_v2';
     var STORAGE_FAST_CACHE_KEY = 'jm_wholesale_fast_cache_v2';
     var SESSION_OAUTH_STATE_KEY = 'jm_oauth_state';
-    var SESSION_MAX_AGE_MS = 6 * 60 * 60 * 1000; // Session หมดอายุใน 6 ชม. (Server ตรวจซ้ำอีกชั้น)
+    var SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // Session 30 วัน (Server ตรวจซ้ำอีกชั้น)
 
     var UA = navigator.userAgent || '';
     var IS_LINE_WEBVIEW = /\bLine\//i.test(UA);
@@ -1102,11 +1102,11 @@
       return !exp || Date.now() >= exp;
     }
 
-    // ตรวจ Session หมดอายุ (6 ชม.) ตอนกลับมาที่แท็บ และทุก 1 นาที
+    // ตรวจ Session หมดอายุ ตอนกลับมาที่แท็บ และทุก 1 นาที
     function enforceSessionTimeout_() {
       if (!STATE.sessionToken) return;
       if (isLocalSessionExpired_()) {
-        handleAuthExpired_('เซสชันหมดอายุ (ครบ 6 ชั่วโมง) กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
+        handleAuthExpired_('เซสชันหมดอายุ กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
       }
     }
     document.addEventListener('visibilitychange', function() {
@@ -1213,7 +1213,7 @@
         };
         if (PUBLIC_ACTIONS_.indexOf(action) === -1) {
           if (STATE.sessionToken && isLocalSessionExpired_()) {
-            handleAuthExpired_('เซสชันหมดอายุ (ครบ 6 ชั่วโมง) กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
+            handleAuthExpired_('เซสชันหมดอายุ กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
             return { ok: false, authError: true, error: 'เซสชันหมดอายุ' };
           }
           if (STATE.sessionToken) reqBody.sessionToken = STATE.sessionToken;
@@ -1391,7 +1391,7 @@
         clearLocalSession_();
         savedToken = '';
         savedLine = null;
-        showAuthError_('เซสชันหมดอายุ (ครบ 6 ชั่วโมง) กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
+        showAuthError_('เซสชันหมดอายุ กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
       }
 
       if (savedToken && savedLine && savedLine.userId) {
