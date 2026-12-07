@@ -738,18 +738,10 @@
           <div id="missingImagesBrandPills" class="flex flex-wrap gap-1.5"></div>
         </div>
 
-        <div id="imageUploadProgressBanner" class="hidden sticky top-0 z-20 p-3 rounded-xl bg-blue-600 text-white shadow-lg text-xs sm:text-sm font-semibold flex items-center gap-2.5">
-          <svg class="w-4 h-4 animate-spin text-white shrink-0" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-          </svg>
-          <span id="imageUploadProgressText">กำลังอัปโหลดรูปภาพขึ้น Google Drive...</span>
-        </div>
-
         <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
           <div class="flex items-center justify-between">
-            <h3 class="text-xs sm:text-sm font-bold text-slate-900">+ เพิ่ม / อัปโหลดรูปภาพสินค้า</h3>
-            <span class="text-[11px] text-slate-500">เลือกไฟล์รูปจากเครื่องหรือวางลิงก์ URL</span>
+            <h3 class="text-xs sm:text-sm font-bold text-slate-900">+ เพิ่มรูปภาพสินค้า (วางลิงก์)</h3>
+            <span class="text-[11px] text-slate-500">วางลิงก์รูป (Google Drive แชร์แบบ "ทุกคนที่มีลิงก์" ก็ได้) ระบบบันทึกลงชีต Model_Images</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
             <div class="sm:col-span-3">
@@ -762,13 +754,9 @@
               <input type="text" id="newImgModelKey" placeholder="เช่น SAM A06 4/64GB" class="w-full h-9 px-3 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm">
             </div>
             <div class="sm:col-span-5">
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">อัปโหลดไฟล์ หรือ วางลิงก์รูปภาพ</label>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">ลิงก์รูปภาพ</label>
               <div class="flex items-center gap-1.5">
-                <input type="file" id="newImgFileInput" accept="image/*" class="sr-only" onchange="handleNewModelImageFile(event)">
-                <label id="newImgFileLabel" for="newImgFileInput" class="inline-flex items-center justify-center h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shrink-0 whitespace-nowrap transition">
-                  เลือกไฟล์รูป
-                </label>
-                <input type="url" id="newImgUrlInput" placeholder="หรือวางลิงก์รูปภาพ..." class="w-full h-9 px-3 rounded-xl border border-slate-300 bg-white text-xs">
+                <input type="url" id="newImgUrlInput" placeholder="วางลิงก์รูปภาพ https://..." class="w-full h-9 px-3 rounded-xl border border-slate-300 bg-white text-xs">
                 <button type="button" id="btnSaveNewImg" onclick="submitNewModelImage()" class="h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer shrink-0 whitespace-nowrap">
                   บันทึก
                 </button>
@@ -895,7 +883,7 @@
     var STORAGE_SESSION_EXP_KEY = 'jm_wholesale_session_exp_v2';
     var STORAGE_FAST_CACHE_KEY = 'jm_wholesale_fast_cache_v2';
     var SESSION_OAUTH_STATE_KEY = 'jm_oauth_state';
-    var SESSION_MAX_AGE_MS = 6 * 60 * 60 * 1000; // Session หมดอายุใน 6 ชม. (Server ตรวจซ้ำอีกชั้น)
+    var SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // Session 30 วัน (Server ตรวจซ้ำอีกชั้น)
 
     var UA = navigator.userAgent || '';
     var IS_LINE_WEBVIEW = /\bLine\//i.test(UA);
@@ -974,13 +962,6 @@
       e.preventDefault();
       if (el.disabled || isDuplicateActivation_(el)) return;
       fn(el);
-    });
-
-    document.addEventListener('change', function(e) {
-      var el = e.target;
-      if (!el || el.getAttribute('data-action-change') !== 'rowImageFile') return;
-      var item = (window.LAST_ADMIN_IMAGE_ITEMS || [])[Number(el.getAttribute('data-idx'))];
-      if (item) handleRowModelImageFile(e, item.brand, item.modelDesc);
     });
 
     // กันปุ่ม inline onclick เดิมถูกยิงซ้ำจาก ghost click บนมือถือ (capture phase ก่อน handler ของปุ่ม)
@@ -1102,11 +1083,11 @@
       return !exp || Date.now() >= exp;
     }
 
-    // ตรวจ Session หมดอายุ (6 ชม.) ตอนกลับมาที่แท็บ และทุก 1 นาที
+    // ตรวจ Session หมดอายุ ตอนกลับมาที่แท็บ และทุก 1 นาที
     function enforceSessionTimeout_() {
       if (!STATE.sessionToken) return;
       if (isLocalSessionExpired_()) {
-        handleAuthExpired_('เซสชันหมดอายุ (ครบ 6 ชั่วโมง) กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
+        handleAuthExpired_('เซสชันหมดอายุ กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
       }
     }
     document.addEventListener('visibilitychange', function() {
@@ -1213,7 +1194,7 @@
         };
         if (PUBLIC_ACTIONS_.indexOf(action) === -1) {
           if (STATE.sessionToken && isLocalSessionExpired_()) {
-            handleAuthExpired_('เซสชันหมดอายุ (ครบ 6 ชั่วโมง) กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
+            handleAuthExpired_('เซสชันหมดอายุ กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
             return { ok: false, authError: true, error: 'เซสชันหมดอายุ' };
           }
           if (STATE.sessionToken) reqBody.sessionToken = STATE.sessionToken;
@@ -1391,7 +1372,7 @@
         clearLocalSession_();
         savedToken = '';
         savedLine = null;
-        showAuthError_('เซสชันหมดอายุ (ครบ 6 ชั่วโมง) กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
+        showAuthError_('เซสชันหมดอายุ กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
       }
 
       if (savedToken && savedLine && savedLine.userId) {
@@ -3993,29 +3974,11 @@
             '</div>' +
           '</div>' +
           '<div class="flex items-center gap-1.5 shrink-0">' +
-            '<input type="file" id="rowImgFile_' + idx + '" accept="image/*" class="sr-only" data-action-change="rowImageFile" data-idx="' + idx + '">' +
-            '<label for="rowImgFile_' + idx + '" class="inline-flex items-center justify-center h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap">อัปโหลดรูป</label>' +
             '<input type="url" id="rowImgUrl_' + idx + '" value="' + escapeHtml(item.imageUrl || '') + '" placeholder="วางลิงก์รูป..." class="w-36 sm:w-48 h-9 px-2.5 rounded-xl border border-slate-300 text-xs">' +
             '<button type="button" data-action="saveRowImage" data-idx="' + idx + '" class="h-9 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer whitespace-nowrap">บันทึก</button>' +
           '</div>' +
         '</div>';
       }, 'adminImageList', 30);
-    }
-
-    function handleNewModelImageFile(e) {
-      var file = e.target.files && e.target.files[0];
-      if (!file) return;
-      var brand = (document.getElementById('newImgBrand').value || '').trim();
-      var modelKey = (document.getElementById('newImgModelKey').value || '').trim();
-      if (!modelKey) {
-        showToast('กรุณากรอกชื่อรุ่นก่อนเลือกไฟล์รูปภาพ');
-        e.target.value = '';
-        return;
-      }
-      uploadImageToDrive(brand, modelKey, file, function(url) {
-        document.getElementById('newImgUrlInput').value = url;
-        e.target.value = '';
-      });
     }
 
     function submitNewModelImage() {
@@ -4037,14 +4000,6 @@
       });
     }
 
-    function handleRowModelImageFile(e, brand, modelDesc) {
-      var file = e.target.files && e.target.files[0];
-      if (!file) return;
-      uploadImageToDrive(brand, modelDesc, file, function() {
-        e.target.value = '';
-      });
-    }
-
     function saveRowModelImage(brand, modelDesc, inputId) {
       var inp = document.getElementById(inputId);
       var url = inp ? inp.value.trim() : '';
@@ -4060,32 +4015,6 @@
           loadCatalogData(true).then(renderAdminImageList);
         }
       });
-    }
-
-    function uploadImageToDrive(brand, modelKey, file, onDone) {
-      var banner = document.getElementById('imageUploadProgressBanner');
-      var textEl = document.getElementById('imageUploadProgressText');
-      if (banner) banner.classList.remove('hidden');
-      if (textEl) textEl.textContent = 'กำลังอัปโหลดรูป ' + modelKey + ' ขึ้น Google Drive...';
-
-      var reader = new FileReader();
-      reader.onload = function(evt) {
-        apiAction_('uploadModelImageFile', {
-          brand: brand,
-          modelKey: modelKey,
-          fileName: file.name,
-          base64DataUrl: evt.target.result
-        }, {
-          ms: 45000, fail: 'อัปโหลดรูปภาพไม่สำเร็จ',
-          after: function() { if (banner) banner.classList.add('hidden'); },
-          ok: function(res) {
-            showToast('อัปโหลดและบันทึกรูปภาพเรียบร้อยแล้ว');
-            if (onDone) onDone(res.imageUrl);
-            loadCatalogData(true).then(renderAdminImageList);
-          }
-        });
-      };
-      reader.readAsDataURL(file);
     }
 
     // Toast มุมจอ (เข้า/ออกด้วย transform + opacity) ซ้อนได้สูงสุด 3 รายการ
