@@ -97,11 +97,7 @@ var COL_ALIASES = {
   ModelKey: ['modelkey'],
   Note: ['note', 'รายละเอียด'],
   ImageUrl: ['imageurl', 'url'],
-  UpdatedBy: ['updatedby'],
-  Time: ['time'],
-  Action: ['action'],
-  Result: ['result'],
-  Detail: ['detail']
+  UpdatedBy: ['updatedby']
 };
 
 var STATUS = { PENDING: 'Pending', APPROVED: 'Approved', REJECTED: 'Rejected', REPLACED: 'Replaced' };
@@ -834,6 +830,21 @@ function apiRegisterDealerRequest_(p, ctx) {
   return registerDealer_(p, ctx, roleType);
 }
 
+// เขียน/อัปเดตแถวดีลเลอร์ของ session นี้ (ชื่อ/รูป LINE มาจาก session ฝั่ง Server เท่านั้น)
+function saveDealerRow_(t, existing, ctx, fields) {
+  var now = new Date();
+  var row = existing ? t.rows[existing.rowIndex].slice() : blankRow_(t);
+  setCell_(t, row, 'LineUserId', textCell_(ctx.uid));
+  setCell_(t, row, 'LineName', textCell_(ctx.session.name));
+  setCell_(t, row, 'LinePicture', ctx.session.picture);
+  setCell_(t, row, 'RejectFields', '');
+  setCell_(t, row, 'RejectNote', '');
+  setCell_(t, row, 'UpdatedAt', now);
+  if (!existing) setCell_(t, row, 'CreatedAt', now);
+  Object.keys(fields).forEach(function(k) { setCell_(t, row, k, fields[k]); });
+  if (existing) writeRow_(t, existing.rowIndex, row); else appendRow_(t, row);
+}
+
 function registerAm_(p, ctx) {
   var empId = cleanStr_(p.employeeId, 40);
   var rlPairs = [['uid', ctx.uid], ['emp', empId]];
@@ -852,35 +863,28 @@ function registerAm_(p, ctx) {
       return { ok: false, error: 'บัญชี LINE นี้ผูกกับรหัสพนักงานอื่นแล้ว ไม่สามารถลงซ้ำได้' };
     }
 
-    var now = new Date();
-    var row = existing ? dealersT.rows[existing.rowIndex].slice() : blankRow_(dealersT);
-    setCell_(dealersT, row, 'LineUserId', textCell_(ctx.uid));
-    setCell_(dealersT, row, 'LineName', textCell_(ctx.session.name));
-    setCell_(dealersT, row, 'LinePicture', ctx.session.picture);
-    setCell_(dealersT, row, 'RoleType', ROLE.AM);
-    setCell_(dealersT, row, 'ShopName', textCell_('AM: ' + (staff.name || staff.employeeId)));
-    setCell_(dealersT, row, 'SgFinanceUser', textCell_(staff.employeeId));
-    setCell_(dealersT, row, 'EmployeeId', textCell_(staff.employeeId));
-    setCell_(dealersT, row, 'RejectFields', '');
-    setCell_(dealersT, row, 'RejectNote', '');
-    setCell_(dealersT, row, 'UpdatedAt', now);
-    if (!existing) setCell_(dealersT, row, 'CreatedAt', now);
+    var amFields = {
+      RoleType: ROLE.AM,
+      ShopName: textCell_('AM: ' + (staff.name || staff.employeeId)),
+      SgFinanceUser: textCell_(staff.employeeId),
+      EmployeeId: textCell_(staff.employeeId)
+    };
 
     if (staff.lineUserId && staff.lineUserId !== ctx.uid) {
       // ขอเปลี่ยนเครื่อง / บัญชี LINE → ต้องรอแอดมินอนุมัติ
-      setCell_(dealersT, row, 'Status', STATUS.PENDING);
-      if (existing) writeRow_(dealersT, existing.rowIndex, row); else appendRow_(dealersT, row);
+      amFields.Status = STATUS.PENDING;
+      saveDealerRow_(dealersT, existing, ctx, amFields);
       return { ok: true, status: STATUS.PENDING, isDeviceSwitch: true, staff: staff };
     }
 
     if (!staff.lineUserId) {
       var sRow = staffT.rows[staff.rowIndex].slice();
       setCell_(staffT, sRow, 'LineUserId', textCell_(ctx.uid));
-      setCell_(staffT, sRow, 'BoundAt', now);
+      setCell_(staffT, sRow, 'BoundAt', new Date());
       writeRow_(staffT, staff.rowIndex, sRow);
     }
-    setCell_(dealersT, row, 'Status', STATUS.APPROVED);
-    if (existing) writeRow_(dealersT, existing.rowIndex, row); else appendRow_(dealersT, row);
+    amFields.Status = STATUS.APPROVED;
+    saveDealerRow_(dealersT, existing, ctx, amFields);
     return { ok: true, status: STATUS.APPROVED, staff: staff };
   });
 
@@ -941,23 +945,14 @@ function registerDealer_(p, ctx, roleType) {
     var err = validateDealerInput_(input);
     if (err) return { ok: false, error: err };
 
-    var now = new Date();
-    var row = existing ? t.rows[existing.rowIndex].slice() : blankRow_(t);
-    setCell_(t, row, 'LineUserId', textCell_(ctx.uid));
-    setCell_(t, row, 'LineName', textCell_(ctx.session.name));
-    setCell_(t, row, 'LinePicture', ctx.session.picture);
-    setCell_(t, row, 'RoleType', roleType);
-    setCell_(t, row, 'ShopName', textCell_(input.shopName));
-    setCell_(t, row, 'SgFinanceUser', textCell_(input.sgUser));
-    setCell_(t, row, 'Phone', textCell_(input.phone));
-    setCell_(t, row, 'Email', textCell_(input.email));
-    setCell_(t, row, 'Status', STATUS.PENDING);
-    setCell_(t, row, 'RejectFields', '');
-    setCell_(t, row, 'RejectNote', '');
-    setCell_(t, row, 'UpdatedAt', now);
-    if (!existing) setCell_(t, row, 'CreatedAt', now);
-
-    if (existing) writeRow_(t, existing.rowIndex, row); else appendRow_(t, row);
+    saveDealerRow_(t, existing, ctx, {
+      RoleType: roleType,
+      ShopName: textCell_(input.shopName),
+      SgFinanceUser: textCell_(input.sgUser),
+      Phone: textCell_(input.phone),
+      Email: textCell_(input.email),
+      Status: STATUS.PENDING
+    });
     var saved = findDealerInTable_(t, ctx.uid);
 
     audit_(ctx.uid, 'registerDealer', STATUS.PENDING, input.shopName);
@@ -1293,6 +1288,24 @@ function mergeRowsByBrand_(t, newRowsByBrand, brandOf) {
   return { newBrands: newBrands, totalRows: out.length };
 }
 
+// ใส่ items ลงชีตแบบ merge ตามแบรนด์ + บันทึกวันที่อัปโหลด + ล้างแคช (เรียกภายใน withLock_)
+function mergeUpload_(t, items, fillRow, props) {
+  var byBrand = {};
+  items.forEach(function(it) {
+    var row = blankRow_(t);
+    fillRow(row, it);
+    var nb = normBrand_(it.brand);
+    (byBrand[nb] = byBrand[nb] || []).push(row);
+  });
+  var merged = mergeRowsByBrand_(t, byBrand, function(r) {
+    var b = strCell_(t, r, 'Brand');
+    return b ? normBrand_(b) : '';
+  });
+  setProps_(props);
+  bumpDataVersion_();
+  return { ok: true, mergedBrands: Object.keys(byBrand), newBrands: merged.newBrands, totalRows: merged.totalRows };
+}
+
 function apiUpdateOverviewSheet_(p, ctx) {
   var ep = (p.excelPayload && typeof p.excelPayload === 'object') ? p.excelPayload : {};
   var items = Array.isArray(ep.items) ? ep.items : [];
@@ -1319,29 +1332,17 @@ function apiUpdateOverviewSheet_(p, ctx) {
 
   var result = withLock_(function() {
     var t = getTable_(SHEET.OVERVIEW, COLS.OVERVIEW);
-    var byBrand = {};
-    order.forEach(function(key) {
-      var it = dedupe[key];
-      var row = blankRow_(t);
+    return mergeUpload_(t, order.map(function(k) { return dedupe[k]; }), function(row, it) {
       setCell_(t, row, 'Brand', textCell_(it.brand));
       setCell_(t, row, 'ModelDesc', textCell_(it.modelDesc));
       setCell_(t, row, 'Wholesale', it.wholesale);
       setCell_(t, row, 'RRP', it.rrp || '');
       setCell_(t, row, 'Period', textCell_(it.period));
-      var nb = normBrand_(it.brand);
-      (byBrand[nb] = byBrand[nb] || []).push(row);
-    });
-    var merged = mergeRowsByBrand_(t, byBrand, function(r) {
-      var b = strCell_(t, r, 'Brand');
-      return b ? normBrand_(b) : '';
-    });
-    setProps_({
+    }, {
       DOC_DATE: docDate,
       UPLOADED_DATE: todayShort_(),
       LAST_UPLOAD_ISO: new Date().toISOString()
     });
-    bumpDataVersion_();
-    return { ok: true, mergedBrands: Object.keys(byBrand), newBrands: merged.newBrands, totalRows: merged.totalRows };
   });
   if (!result.ok) return result;
 
@@ -1398,9 +1399,7 @@ function apiUpdateStockSheet_(p, ctx) {
 
   var result = withLock_(function() {
     var t = getTable_(SHEET.STOCK, COLS.STOCK);
-    var byBrand = {};
-    clean.forEach(function(it) {
-      var row = blankRow_(t);
+    return mergeUpload_(t, clean, function(row, it) {
       setCell_(t, row, 'ItemCode', textCell_(it.itemCode));
       setCell_(t, row, 'Brand', textCell_(it.brand));
       setCell_(t, row, 'ModelName', textCell_(it.modelName));
@@ -1409,18 +1408,10 @@ function apiUpdateStockSheet_(p, ctx) {
       setCell_(t, row, 'Qty', it.qty);
       setCell_(t, row, 'UOM', textCell_(it.uom));
       setCell_(t, row, 'RawDescription', textCell_(it.rawDescription));
-      (byBrand[it.brand] = byBrand[it.brand] || []).push(row);
-    });
-    var merged = mergeRowsByBrand_(t, byBrand, function(r) {
-      var b = strCell_(t, r, 'Brand');
-      return b ? normBrand_(b) : '';
-    });
-    setProps_({
+    }, {
       STOCK_PRINTED_DATE: printedDate,
       STOCK_UPLOADED_DATE: fmtDate_(new Date(), 'dd/MM/yyyy HH:mm')
     });
-    bumpDataVersion_();
-    return { ok: true, mergedBrands: Object.keys(byBrand), newBrands: merged.newBrands, totalRows: merged.totalRows };
   });
   if (!result.ok) return result;
 
@@ -1576,24 +1567,26 @@ function multicastLine_(uids, text) {
   return sent;
 }
 
-function notifyAdmins_(text) {
-  var t = getTable_(SHEET.STAFF, COLS.STAFF);
+function notifyUids_(text, rows, t, pick) {
   var uids = {};
-  t.rows.forEach(function(r, i) {
-    var s = staffFromRow_(t, r, i);
-    if (s.active && s.lineUserId) uids[s.lineUserId] = true;
+  rows.forEach(function(r, i) {
+    var u = pick(t, r, i);
+    if (u) uids[u] = true;
   });
   return multicastLine_(Object.keys(uids), text);
 }
 
+function notifyAdmins_(text) {
+  var t = getTable_(SHEET.STAFF, COLS.STAFF);
+  return notifyUids_(text, t.rows, t, function(t, r, i) {
+    var st = staffFromRow_(t, r, i);
+    return st.active ? st.lineUserId : '';
+  });
+}
+
 function notifyApprovedDealers_(text) {
   var t = getTable_(SHEET.DEALERS, COLS.DEALERS);
-  var uids = {};
-  t.rows.forEach(function(r) {
-    if (strCell_(t, r, 'Status') === STATUS.APPROVED) {
-      var u = strCell_(t, r, 'LineUserId');
-      if (u) uids[u] = true;
-    }
+  return notifyUids_(text, t.rows, t, function(t, r) {
+    return strCell_(t, r, 'Status') === STATUS.APPROVED ? strCell_(t, r, 'LineUserId') : '';
   });
-  return multicastLine_(Object.keys(uids), text);
 }
