@@ -806,16 +806,23 @@
       }
 
       var redirectUri = getOAuthRedirectUri();
-      var stateToken = 'jm_' + Math.random().toString(36).substring(2, 12);
-      var authUrl = 'https://access.line.me/oauth2/v2.1/authorize' +
-        '?response_type=code' +
-        '&client_id=' + encodeURIComponent(LINE_CHANNEL_ID) +
-        '&redirect_uri=' + encodeURIComponent(redirectUri) +
-        '&state=' + encodeURIComponent(stateToken) +
-        '&scope=' + encodeURIComponent('profile openid') +
-        (forceConsent ? '&prompt=consent' : '');
-
-      window.location.href = authUrl;
+      // state ออกโดย Server (ใช้ได้ครั้งเดียว) กัน CSRF — ต้องตรงกับที่ Code.gs ตรวจใน exchangeLineAuthCode
+      callBackendApi('getLoginConfig', {}, 15000).then(function(cfg) {
+        if (!cfg || !cfg.ok || !cfg.state) throw new Error((cfg && cfg.error) || 'ขอรหัสเข้าสู่ระบบจากเซิร์ฟเวอร์ไม่สำเร็จ');
+        try { sessionStorage.setItem('jm_oauth_state', cfg.state); } catch (e) {}
+        var authUrl = 'https://access.line.me/oauth2/v2.1/authorize' +
+          '?response_type=code' +
+          '&client_id=' + encodeURIComponent(cfg.channelId || LINE_CHANNEL_ID) +
+          '&redirect_uri=' + encodeURIComponent(redirectUri) +
+          '&state=' + encodeURIComponent(cfg.state) +
+          '&scope=' + encodeURIComponent('profile openid') +
+          (forceConsent ? '&prompt=consent' : '');
+        window.location.href = authUrl;
+      }).catch(function(err) {
+        if (btn) { btn.disabled = false; btn.textContent = 'อนุญาตเชื่อมต่อบัญชี LINE'; }
+        var errBox = document.getElementById('lineAuthErrorBox');
+        if (errBox) { errBox.textContent = 'ไม่สามารถเริ่มเข้าสู่ระบบได้: ' + (err.message || err); errBox.classList.remove('hidden'); }
+      });
     }
 
     function clearLocalSession_() {
@@ -977,7 +984,16 @@
         setDocDateText('กำลังยืนยันบัญชี LINE...');
         showToast('กำลังตรวจสอบข้อมูลบัญชี LINE...');
 
-        callBackendApi('exchangeLineAuthCode', { code: code, redirectUri: cleanUrl })
+        var savedState = '';
+        try { savedState = sessionStorage.getItem('jm_oauth_state') || ''; sessionStorage.removeItem('jm_oauth_state'); } catch (e) {}
+        var returnedState = params.get('state') || '';
+        if (!savedState || savedState !== returnedState) {
+          var stErr = document.getElementById('lineAuthErrorBox');
+          if (stErr) { stErr.textContent = 'ยืนยันตัวตน LINE ไม่สำเร็จ: คำขอไม่ตรงกัน กรุณากดเข้าสู่ระบบใหม่'; stErr.classList.remove('hidden'); }
+          setDocDateText('ยืนยันตัวตนไม่สำเร็จ');
+          return;
+        }
+        callBackendApi('exchangeLineAuthCode', { code: code, redirectUri: cleanUrl, state: returnedState })
           .then(function(res) {
             if (!res || !res.ok || !res.lineUser || !res.sessionToken) {
               var errBox = document.getElementById('lineAuthErrorBox');
